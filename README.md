@@ -1,6 +1,6 @@
 # Malaluna
 
-Gioco di gruppo con lupi, villaggio e ruoli segreti, dal telefono e senza account. Da 4 a 30 giocatori. Il narratore è automatico: la voce esce dalla TV (`/tv`) o, senza TV, dal telefono di chi ha creato la partita.
+Gioco di gruppo con lupi, villaggio e ruoli segreti, dal telefono e senza account. Da 4 a 30 giocatori. Il narratore è automatico. Senza TV la voce esce dal telefono di chi ha creato la partita e tutti possono avere qualsiasi ruolo. Con la TV, un giocatore duplica il suo telefono: quel telefono mostra solo il paese e il suo proprietario gioca come sindaco, un ruolo pubblico. Un dispositivo in più può fare solo da schermo (`/tv`).
 
 File:
 - `gioco.js`: stanze, ruoli, notti, votazioni, fantasmi

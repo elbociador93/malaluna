@@ -34,7 +34,7 @@ function suona(voce){if(!S.narra||S.phase==='lobby'){A.zitto();A.ambiente('');re
   if(!presto){A.zitto();return}let w=0;
   if(p==='notte'){A.effetto('sulupo',.6);w=2400}if(p==='alba'){A.effetto('campana',.55);w=1600}if(p==='sparo'&&S.alba.usciti.length){A.effetto('sparo',1);w=1300}if(p==='fine'&&S.fine.chi==='lupi')A.effetto('sulupo',.35);
   A.parla(S.voce,w)}
-function closeAll(){[$('rules'),$('inv')].forEach(d=>{if(d.open)d.close()})}
+function closeAll(){[$('rules'),$('inv'),$('dtv'),$('dregia')].forEach(d=>{if(d.open)d.close()})}
 function quit(){sess=null;S=null;run++;if(ctl)ctl.abort();store.set(KEY,null);closeAll();A.zitto();A.ambiente('');render()}
 const wake=async()=>{try{if(sess&&!document.hidden&&navigator.wakeLock)await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{chiudi();if(!document.hidden&&sess){listen();wake()}});
@@ -47,7 +47,7 @@ setInterval(()=>{if(!S||S.left==null)return;const n=$('n');if(n&&!S.pausa){n.tex
 // ---- Pezzi comuni
 const P=id=>S.players.find(p=>p.id===id),nome=id=>{const p=P(id);return p?esc(p.name):''};
 const elenco=ids=>{const n=ids.map(nome);return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' e '+n[n.length-1]};
-const inGioco=()=>S.phase==='lobby'?S.players:S.players.filter(p=>!p.attesa);
+const inGioco=()=>S.phase==='lobby'?S.players.filter(p=>!p.regista):S.players.filter(p=>!p.attesa);
 const eHost=()=>S.host===S.me,ora=()=>S.left!=null?`<span class="ora" id="n">${mmss(resta())}</span>`:'';
 const link=()=>location.origin+'/?s='+S.code;
 const qr=t=>{try{const q=qrcode(0,'M');q.addData(t);q.make();return `<div class="qr" role="img" aria-label="Codice QR per entrare">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div>`}catch(e){return ''}};
@@ -87,25 +87,28 @@ const attesa=()=>S.fatti?`<p class="sub">${S.fatti[0]} su ${S.fatti[1]} ${S.phas
 // ---- Ingresso
 function home(){const old=$('name'),oc=$('code'),n=esc(old?old.value:store.get('name')||''),c=esc(oc?oc.value:urlCode),b=(v,t)=>`<button type="button" data-a="tab" data-v="${v}" class="${tab===v?'on':''}" aria-pressed="${tab===v}">${t}</button>`;
   return `<section class="col home"><div><h1>${tab==='tv'?'Accendi il paese':'Chi è il lupo?'}</h1><p>${tab==='tv'?'Questo schermo racconta la storia ad alta voce. Alza il volume.':'Ogni notte una finestra si spegne. Scoprite chi mente, prima che restino solo i lupi.'}</p></div>
-  <form class="pan" id="f"><div class="seg">${b('crea','Crea')}${b('entra','Entra')}${b('tv','Schermo TV')}</div>
+  <form class="pan" id="f"><div class="seg" ${tab==='tv'?'hidden':''}>${b('crea','Crea')}${b('entra','Entra')}</div>
   ${tab==='tv'?'':`<label>Il tuo nome<input id="name" maxlength="14" autocomplete="given-name" value="${n}" required></label>`}
   ${tab==='crea'?'':`<label>Codice della stanza<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" value="${c}" required></label>`}
-  <button class="go" ${busy?'disabled':''}>${busy?'Un momento...':tab==='crea'?'Crea la partita':tab==='tv'?'Collega lo schermo':'Entra in paese'}</button></form></section>`}
+  <button class="go" ${busy?'disabled':''}>${busy?'Un momento...':tab==='crea'?'Crea la partita':tab==='tv'?'Collega lo schermo':'Entra in paese'}</button></form>${tab==='tv'?'<button class="txt" data-a="tab" data-v="entra">Torna indietro</button>':'<button class="txt" data-a="tab" data-v="tv">Usa questo dispositivo solo come schermo</button>'}</section>`}
 const audio=()=>S.narra&&A.acceso&&!A.pronto()?`<button class="avv" data-a="nulla">Tocca qui per accendere la voce</button>`:'';
 
-function lobby(){const h=eHost(),ins=S.mode==='insieme',pv=S.previsti,few=pv.n<pv.min,opz=(a,v,on,t,d)=>`<button class="opz ${on?'on':''}" data-a="${a}" data-v="${v}" role="switch" aria-checked="${on}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
-  const seg=(a,l,cur)=>`<div class="seg">${l.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${String(cur)===String(v)?'on':''}" aria-pressed="${String(cur)===String(v)}">${t}</button>`).join('')}</div>`;
-  const chi=few?`Servono almeno ${pv.min} giocatori.`:pv.rapida?`In ${pv.n} si gioca la partita rapida: un lupo, una notte, un voto.`:`In ${pv.n} giocatori: ${LUPI(pv.lupi)}, veggente e guardia.`;
+const opz=(a,v,on,t,d)=>`<button class="opz ${on?'on':''}" data-a="${a}" data-v="${v}" role="switch" aria-checked="${on}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
+const seg=(a,l,cur)=>`<div class="seg">${l.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${String(cur)===String(v)?'on':''}" aria-pressed="${String(cur)===String(v)}">${t}</button>`).join('')}</div>`;
+const chiGioca=()=>{const pv=S.previsti;return pv.n<pv.min?`Servono almeno ${pv.min} giocatori.`:pv.rapida?`In ${pv.n} si gioca la partita rapida: un lupo, una notte, un voto.`:`In ${pv.n} giocatori: ${LUPI(pv.lupi)}, veggente e guardia.`};
+const conSchermo=()=>S.sullaTv||S.screens;
+function regole(){return `<h3>Tempo per discutere</h3>${seg('minuti',S.tempi.map(t=>[t,t?t+' min':'Auto']),S.minuti)}${S.minuti?'':'<p class="sub">Automatico: 30 secondi a testa, da 2 a 6 minuti.</p>'}
+  <h3>Ruoli in più</h3>${S.previsti.rapida?'<p class="sub">Valgono da 6 giocatori in su.</p>':''}${[['strega','Strega','Una pozione che salva, una che elimina'],['cacciatore','Cacciatore','Quando esce, porta via qualcuno'],['innamorati','Innamorati','Due persone a caso: se esce una, esce l\'altra'],['matto','Matto','Vince se lo votate']].map(([v,t,d])=>opz('extra',v,S.extra.includes(v),t,d)).join('')}
+  <h3>Regole</h3>${opz('svela','',S.svela,'Svela il ruolo di chi esce','Spento è più difficile')}${opz('quieta','',S.quieta,'Prima notte tranquilla','Nessuno esce la prima notte. Aiuta il villaggio')}`}
+function televisione(){if(S.mode!=='insieme')return '';return `<div class="pan"><h3>La TV</h3>${S.sullaTv?`<p class="fatto">Sulla TV c'è il telefono di ${esc(S.sullaTv)}. La voce esce da lì.</p>`:S.screens?'<p class="fatto">Schermo collegato. La voce esce da lì.</p>':`<p>Potete giocare anche senza: ${eHost()?'la voce esce da questo telefono':'la voce esce dal telefono di '+nome(S.host)}. Con la TV vedete tutti il paese.</p><button class="alt" data-a="apritv">Duplico io il mio telefono sulla TV</button>`}</div>`}
+function lobby(){const h=eHost(),ins=S.mode==='insieme',few=S.previsti.n<S.previsti.min;
   return `<section class="col">${audio()}<div class="pan">${qr(link())}<p class="cod">${S.code}</p><button class="go" data-a="share">Invita gli amici</button></div>
   <div class="pan"><h2>In paese: ${S.players.length}</h2>${gente()}</div>
-  ${h?`<div class="pan"><h3>Come giocate?</h3>${seg('mode',[['insieme','Tutti insieme'],['distanza','A distanza']],S.mode)}
-  ${ins?S.screens?'<p class="fatto">TV collegata: la voce esce da lì.</p>':`<p>Per la TV: apri il browser, vai su <b>${esc(location.host)}/tv</b> e scrivi <b>${S.code}</b>. Senza TV, la voce esce da questo telefono.</p>`:'<p>Si discute in chat. Di notte i lupi hanno la loro chat segreta.</p>'}
-  <h3>Tempo per discutere</h3>${seg('minuti',S.tempi.map(t=>[t,t?t+' min':'Auto']),S.minuti)}${S.minuti?'':'<p class="sub">Automatico: 30 secondi a testa, da 2 a 6 minuti.</p>'}</div>
-  <div class="pan"><h3>Ruoli in più</h3>${pv.rapida?'<p class="sub">Valgono da 6 giocatori in su.</p>':''}${[['strega','Strega','Una pozione che salva, una che elimina'],['cacciatore','Cacciatore','Quando esce, porta via qualcuno'],['innamorati','Innamorati','Due persone a caso: se esce una, esce l\'altra'],['matto','Matto','Vince se lo votate']].map(([v,t,d])=>opz('extra',v,S.extra.includes(v),t,d)).join('')}
-  <h3>Regole</h3>${opz('svela','',S.svela,'Svela il ruolo di chi esce','Spento è più difficile')}${opz('quieta','',S.quieta,'Prima notte tranquilla','Nessuno esce la prima notte. Aiuta il villaggio')}</div>
-  <div class="pan nudo"><p>${chi}</p><button class="go" data-a="start" ${few?'disabled':''}>Cala la notte</button></div>`:`<p>${chi} Aspettiamo che ${nome(S.host)} faccia calare la notte.</p>`}
+  ${h?`<div class="pan"><h3>Come giocate?</h3>${seg('mode',[['insieme','Tutti insieme'],['distanza','A distanza']],S.mode)}${ins?'':'<p>Si discute in chat. Di notte i lupi hanno la loro chat segreta.</p>'}</div>`:''}
+  ${televisione()}${h?`<div class="pan">${regole()}</div>
+  <div class="pan nudo"><p>${chiGioca()}</p><button class="go" data-a="start" ${few?'disabled':''}>Cala la notte</button></div>`:`<p>${chiGioca()} Aspettiamo che ${nome(S.host)} faccia calare la notte.</p>`}
   <button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></section>`}
-function gente(){const h=eHost(),f=S.phase!=='lobby';return `<ul class="gente">${S.players.filter(p=>!p.via||f).map(p=>{const n=[];if(p.id===S.host)n.push('Ha creato la partita');if(p.attesa)n.push('Gioca dalla prossima');if(!p.on&&!p.via)n.push('Non collegato');if(p.ruolo&&f&&p.id!==S.me)n.push(R[p.ruolo].n);if(p.via)n.push('Ha lasciato la partita');else if(f&&!p.vivo&&!p.attesa)n.push('Fuori');if(p.ferito)n.push('Ferito: oggi non vota');if(p.wins)n.push(p.wins===1?'1 vittoria':p.wins+' vittorie');
+function gente(){const h=eHost(),f=S.phase!=='lobby';return `<ul class="gente">${S.players.filter(p=>!p.via||f).map(p=>{const n=[];if(p.id===S.host)n.push('Ha creato la partita');if(p.schermo)n.push(p.regista?'Telefono sulla TV, non gioca':f?'Telefono sulla TV':'Telefono sulla TV, fa il sindaco');if(p.attesa&&!p.regista)n.push('Gioca dalla prossima');if(!p.on&&!p.via)n.push('Non collegato');if(p.ruolo&&f&&p.id!==S.me)n.push(R[p.ruolo].n);if(p.via)n.push('Ha lasciato la partita');else if(f&&!p.vivo&&!p.attesa)n.push('Fuori');if(p.ferito)n.push('Ferito: oggi non vota');if(p.wins)n.push(p.wins===1?'1 vittoria':p.wins+' vittorie');
   return `<li class="${p.on&&(p.vivo||!f)?'':'off'}"><span class="lume"></span><span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${n.length?`<small>${n.join(' · ')}</small>`:''}</span>${h&&p.id!==S.me&&!p.via?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">${ask==='kick'+p.id?'Togli?':'×'}</button>`:''}</li>`}).join('')}</ul>`}
 
 // ---- Partita sul telefono
@@ -114,7 +117,7 @@ function gioco(){const io=S.io,p=S.phase,h=eHost(),b=[];let t=TITOLO[p]||'',top=
   if(p==='notte')t=S.rapida?'L\'unica notte':'Notte '+S.giro;if(p==='alba')t='L\'alba';if(p==='verdetto')t='Il verdetto';if(p==='voto'&&S.ballottaggio)t='Ballottaggio';
   top=`<div class="barra"><h2>${t}</h2>${ora()}</div>`;
   if(lost>=2)b.push('<p class="avv">Collegamento perso. Sto riprovando...</p>');b.push(audio());if(S.pausa)b.push('<p class="avv">Partita in pausa.</p>');
-  if(!io)b.push('<div class="pan"><h3>La partita è già iniziata</h3><p>Entri in paese dalla prossima.</p></div>');
+  if(!io)b.push(`<div class="pan"><h3>La partita è già iniziata</h3><p>Entri in paese dalla prossima.</p>${S.mode==="insieme"&&!conSchermo()?`<button class="alt" data-a="apritv">Intanto, metti il mio telefono sulla TV</button>`:""}</div>`);
   else if(p==='ruoli')b.push(imposte(),'<p>Copri lo schermo con la mano, poi tieni premuto per aprire le imposte.</p>',io.pronto?'<p class="fatto">Fatto. Aspettiamo gli altri.</p>':'<button class="go" data-a="pronto">Ho visto chi sono</button>',attesa());
   else if(p==='notte'||p==='strega'){
     if(!io.vivo)b.push(fantasma());
@@ -152,20 +155,20 @@ function fine(){const v=S.fine.vince.includes(S.me);return `<section class="col"
   <div class="pan"><h3>Che cosa è successo davvero</h3>${racconto()}</div><button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></section>`}
 
 // ---- TV
-function tv(){const p=S.phase,sub=s=>`<p>${s}</p>`,voce=()=>sub(esc(S.testo.join(' ')));let m='';
-  if(p==='lobby')m=`<div class="tvl">${qr(link())}<div><h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p></div></div>`;
-  else if(p==='ruoli')m=`<h1>Benvenuti a Malaluna</h1>${sub(`Guardate il telefono di nascosto. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
+function tv(){const p=S.phase,sind=S.telefono&&S.io&&S.io.vivo,capo=S.players.find(x=>x.ruolo==='sindaco'),sub=s=>`<p>${s}</p>`,voce=()=>sub(esc(S.testo.join(' ')));let m='';
+  if(p==='lobby')m=`<div class="tvl">${qr(link())}<div><h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p>${S.telefono?`<p>${chiGioca()}</p>`:''}</div></div>`;
+  else if(p==='ruoli')m=`<h1>Benvenuti a Malaluna</h1>${sub(`${capo?`${esc(capo.name)} è il sindaco: sta con il villaggio. `:''}Guardate il telefono di nascosto. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='notte')m=`<h1>${S.rapida?'L\'unica notte':'Notte '+S.giro}</h1>${sub(`Occhi sul telefono. Hanno scelto ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='strega')m=`<h1>Ancora notte</h1>${sub(`Scegliete di nuovo. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='giorno')m=`<h1>Chi sta mentendo?</h1>${S.indizio?`<p class="ind">Gli spiriti: ${esc(S.indizio)}</p>`:sub('Parlate, accusate, difendetevi.')}`;
-  else if(p==='voto')m=`<h1>${S.ballottaggio?'Ballottaggio':'Si vota'}</h1>${S.ballottaggio?sub('Solo tra '+elenco(S.ballottaggio)):sub(`Hanno votato ${S.fatti[0]} su ${S.fatti[1]}`)}`;
+  else if(p==='voto')m=`<h1>${S.ballottaggio?'Ballottaggio':'Si vota'}</h1>${S.ballottaggio?sub('Solo tra '+elenco(S.ballottaggio)):sub(`${sind&&!S.io.ferito&&!S.io.scelta?'Sindaco, tocca una casa per votare. ':''}Hanno votato ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='spoglio'){const v=S.voti[svelati-1];m=v?`<h1>${nome(v.da)} vota ${nome(v.a)}</h1>`:`<h1>${S.voti.length?'I voti sono chiusi':'Nessuno ha votato'}</h1>`}
   else if(p==='cacciatore')m=`<h1>${nome(S.cacciatore)} prende la mira</h1>${sub('Era il cacciatore. Ha un ultimo colpo.')}`;
   else if(p==='fine')m=`<h1>${VINCE[S.fine.chi]}</h1>${sub(premi()||'Sul telefono trovate tutto quello che è successo.')}`;
   else{const r=ruoliUsciti();m=`<h1>${fatto()}</h1>${S.indizio&&p==='alba'?`<p class="ind">Gli spiriti: ${esc(S.indizio)}</p>`:r?sub(r+'.'):voce()}${p==='alba'&&S.sospetto?sub(`Il paese sospetta soprattutto di ${nome(S.sospetto)}.`):''}`}
   if(S.pausa)m='<h1>Pausa</h1>';if(lost>=2)m='<h1>Collegamento perso</h1><p>Sto riprovando...</p>';
   const t=['notte','strega','giorno','voto','cacciatore'].includes(p);
-  return `<section>${audio()}<div class="tvt" aria-live="polite">${m}</div>${t?`<div class="tvora" id="n">${mmss(resta())}</div>`:''}${p==='lobby'?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
+  return `<section>${audio()}${S.telefono?'<p class="gira">Gira il telefono in orizzontale</p>':''}<div class="tvt ${p==='lobby'?'inv':''}" aria-live="polite">${m}</div>${t?`<div class="tvora" id="n">${mmss(resta())}</div>`:''}${p==='lobby'&&!S.telefono?'<button class="txt tvx" data-a="leave">Scollega</button>':''}</section>`}
 
 // ---- Disegno a schermo: si toccano solo i pezzi cambiati, così un tocco non va mai perso
 function morph(a,b){const x=[...a.childNodes],y=[...b.childNodes];for(let i=0;i<Math.max(x.length,y.length);i++){const o=x[i],n=y[i];if(!n){o.remove();continue}if(!o){a.appendChild(n);continue}
@@ -176,30 +179,38 @@ let sc='';
 function render(){const isTv=!!(S&&S.tv)||TVURL&&!S;document.body.className='s-'+scena()+(S&&S.tv?' tv':'')+(S&&S.phase==='lobby'?' lob':'');
   const d=document.createElement('main');d.innerHTML=S?S.tv?tv():S.phase==='lobby'?lobby():S.phase==='fine'?fine():gioco():sess?'<section class="col home"><p>Rientro in paese...</p></section>':home();morph(app,d);
   // il paese si vede in grande sulla TV e nella pagina d'ingresso
-  let k='';if(S&&S.tv){const segni={};uscitiOra().forEach(i=>segni[i]='colpita');if(S.phase==='spoglio'){const v=S.voti[svelati-1];if(v)segni[v.a]='scelta colpita'}k=disegna(inGioco(),{voti:S.phase==='spoglio'?conta():null,segni})}
+  let k='';if(S&&S.tv){const segni={};uscitiOra().forEach(i=>segni[i]='colpita');if(S.phase==='spoglio'){const v=S.voti[svelati-1];if(v)segni[v.a]='scelta colpita'}k=disegna(inGioco(),{tocca:S.toccabili,scelta:S.io&&S.phase==='voto'?S.io.scelta:null,voti:S.phase==='spoglio'?conta():null,segni})}
   else if(!S&&!sess)k=disegna([{name:' ',look:1,vivo:true},{name:' ',look:3,vivo:false},{name:' ',look:2,vivo:true}],{zitto:true}).replace('xMidYMax slice','xMidYMax slice');
   if(k!==sc){sc=k;const t=document.createElement('div');t.innerHTML=k;morph($('scena'),t)}
   const z=$('pausa'),hp=S&&eHost()&&!['lobby','fine'].includes(S.phase);z.hidden=!hp;if(hp){z.setAttribute('aria-label',S.pausa?'Riprendi':'Metti in pausa');z.innerHTML=S.pausa?'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'}
-  chat();if($('inv').open)invite()}
+  const av=$('avanti'),hs=S&&S.telefono&&eHost()&&!S.pausa,c=hs?{lobby:['start','Cala la notte'],giorno:['voto','Passate al voto'],alba:['salta','Avanti'],verdetto:['salta','Avanti'],sparo:['salta','Avanti'],fine:['reset1','Un\'altra partita']}[S.phase]:null;
+  av.hidden=!c;if(c){av.dataset.a=c[0];av.textContent=c[1];av.disabled=S.phase==='lobby'&&S.previsti.n<S.previsti.min}$('regia').hidden=!(S&&S.telefono);
+  chat();if($('inv').open)invite();if($('dregia').open)regia()}
+function regia(){if(!S||!S.telefono){$('dregia').close();return}const h=eHost(),l=S.phase==='lobby',d=document.createElement('div');
+  d.innerHTML=`<p>Tutto quello che apri qui si vede sulla TV.</p>${l?`<p>${S.giocaSchermo?'Giochi come sindaco.':'Fai solo da schermo.'}</p>${h?regole():''}<button class="alt" data-a="toglitv">Togli il mio telefono dalla TV</button>`:h?`<button class="alt" data-a="reset">${ask==='reset'?'Tocca ancora: la partita finisce':'Ferma e torna all\'inizio'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button>`;morph($('regiab'),d)}
+// A tutto schermo e in orizzontale, dove il telefono lo permette
+async function pieno(){try{const e=document.documentElement;await (e.requestFullscreen||e.webkitRequestFullscreen).call(e);await screen.orientation.lock('landscape')}catch(e){}}
 let ultimo=0;
 function chat(){const c=$('chat'),v=!!(S&&!S.tv&&S.chat&&(S.canale||S.chat.length));c.hidden=!v;if(!v)return;const k=S.canale;$('chf').hidden=!k;$('cht').textContent=k==='branco'?'Chat segreta dei lupi':k==='spiriti'?'Chat dei fantasmi':'Piazza';
   const l=$('chl'),vis=S.chat.filter(m=>S.phase==='fine'||S.phase==='lobby'||m.dove===(k||'piazza')),giu=l.scrollHeight-l.scrollTop-l.clientHeight<60,n=vis.length?vis[vis.length-1].n:0;
   const d=document.createElement('div');d.innerHTML=vis.map(m=>`<p class="${m.dove}"><b>${esc(m.name)}</b> ${esc(m.testo)}</p>`).join('')||'<p class="sub">Ancora nessun messaggio.</p>';morph(l,d);if(n!==ultimo&&giu)l.scrollTop=1e6;ultimo=n}
 $('chf').addEventListener('submit',e=>{e.preventDefault();const t=$('chi').value.trim();if(!t)return;$('chi').value='';act('chat',{testo:t})});
-function invite(){$('invb').innerHTML=`${qr(link())}<p class="cod">${S.code}</p><button class="go" data-a="share">Manda il link</button><p class="sub">Per la TV: ${esc(location.host)}/tv</p>`}
+function invite(){$('invb').innerHTML=`${qr(link())}<p class="cod">${S.code}</p><button class="go" data-a="share">Manda il link</button>`}
 const drawSound=()=>{$('snd').setAttribute('aria-label',A.acceso?'Spegni il suono':'Accendi il suono');$('snd').innerHTML=`<svg viewBox="0 0 24 24"><path d="M11 5 6.500 9H3v6h3.500L11 19z"/>${A.acceso?'<path d="M15 9a4 4 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/>':'<path d="m16 9 6 6M22 9l-6 6"/>'}</svg>`};
 
 app.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const name=$('name')?$('name').value.trim():'',code=$('code')?$('code').value.trim():'';if(name)store.set('name',name);busy=true;render();
   try{sess=await api(tab==='crea'?'create':tab==='tv'?'screen':'join',{name,code});store.set(KEY,JSON.stringify(sess));S=null;busy=false;scrollTo(0,0);wake();listen()}catch(x){busy=false;toast(x.message)}render()});
-const due=(k,f)=>{if(ask===k){ask='';f()}else{ask=k;render();setTimeout(()=>{if(ask===k){ask='';render()}},3500)}};
+let td;const due=(k,f)=>{clearTimeout(td);if(ask===k){ask='';f()}else{ask=k;render();td=setTimeout(()=>{if(ask===k){ask='';render()}},3500)}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
   switch(a){
     case 'tab':tab=v;render();break;
     case 'rules':$('rules').showModal();break;case 'close':b.closest('dialog').close();break;case 'invite':invite();$('inv').showModal();break;
+    case 'apritv':$('dtv').showModal();break;case 'regia':regia();$('dregia').showModal();break;
+    case 'schermo':$('dtv').close();pieno();act('schermo',{v:true,gioca:v==='1'});break;case 'toglitv':$('dregia').close();try{if(document.fullscreenElement)document.exitFullscreen()}catch(x){}act('schermo',{v:false});break;
     case 'sound':A.acceso=!A.acceso;store.set('mute',A.acceso?null:'1');drawSound();if(A.acceso&&S)suona(false);render();break;
     case 'share':try{if(navigator.share)await navigator.share({title:'Malaluna',text:'Vieni a Malaluna. Codice '+S.code,url:link()});else{await navigator.clipboard.writeText(link());toast('Link copiato.')}}catch(x){if(x.name!=='AbortError')toast('Codice: '+S.code)}break;
     case 'minuti':act('minuti',{v:+v});break;case 'mode':case 'extra':case 'scommetti':act(a,{v});break;
-    case 'scegli':S.io.scelta=v;render();act('scegli',{id:v});break;
+    case 'scegli':if(b.disabled)return;S.io.scelta=v;render();act('scegli',{id:v});break;
     case 'svela':case 'quieta':case 'start':case 'pronto':case 'voto':case 'salta':case 'pausa':act(a);break;
     case 'reset1':act('reset');break;case 'reset':due('reset',()=>act('reset'));break;
     case 'kick':due('kick'+v,()=>act('kick',{id:v}));break;

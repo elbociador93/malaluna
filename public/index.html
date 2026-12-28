@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/stile.css">
 </head><body class="s-notte">
 <div id="scena" aria-hidden="true"></div><canvas id="neve" aria-hidden="true"></canvas>
-<div class="shell"><header><div class="brand">Malaluna</div><div class="tools"><button class="ic" id="pausa" data-a="pausa" hidden></button><button class="ic" id="snd" data-a="sound"></button><button class="ic" data-a="rules" aria-label="Come si gioca"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.200 2.800c-.800.400-1.200 1-1.200 2.200M12 17.500v.010"/></svg></button></div></header>
+<div class="shell"><header><div class="brand">Malaluna</div><div class="tools"><button id="avanti" hidden></button><button class="ic" id="regia" data-a="regia" aria-label="Comandi dello schermo" hidden><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="ic" id="pausa" data-a="pausa" hidden></button><button class="ic" id="snd" data-a="sound"></button><button class="ic" data-a="rules" aria-label="Come si gioca"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.200 2.800c-.800.400-1.200 1-1.200 2.200M12 17.500v.010"/></svg></button></div></header>
 <main id="app"></main>
 <section id="chat" hidden aria-label="Messaggi"><h3 id="cht"></h3><div id="chl" role="log"></div><form id="chf"><input id="chi" maxlength="200" autocomplete="off" aria-label="Scrivi un messaggio" placeholder="Scrivi..."><button>Invia</button></form></section></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -19,10 +19,17 @@
 <h3>Chi esce diventa un fantasma</h3><p>Vede tutti i ruoli, ma non può parlarne. Scommette su chi vincerà e, una sola volta a partita, i fantasmi scelgono un indizio da mandare ai vivi. Gli indizi dicono sempre la verità.</p>
 <h3>I ruoli</h3><dl id="rr"></dl>
 <h3>Ruoli in più</h3><p>Li accende chi crea la partita. Gli <b>innamorati</b> sono due persone a caso: se una esce, esce anche l'altra. Se uno è lupo e l'altro no, possono anche vincere restando gli ultimi due.</p>
+<h3>La TV</h3><p>Serve solo a vedere il paese tutti insieme: si può giocare anche senza. Uno di voi duplica il telefono sulla TV e tocca "Duplico io il mio telefono sulla TV". Da quel momento il suo telefono non mostra segreti, e lui gioca come sindaco.</p>
 <h3>Quanti lupi</h3><p>1 lupo fino a 7 giocatori, 2 da 8 a 11, 3 da 12 a 15, 4 da 16 in su.</p>
 <h3>In 4 o 5</h3><p>Si gioca la partita rapida: un lupo, una notte, un voto. Il lupo ferisce una persona, che quel giorno non vota, a meno che la guardia la protegga. Se eliminate il lupo vince il villaggio.</p>
 <p class="crediti">Icone: game-icons.net (CC BY 3.0). Voce: Nicola, Kokoro (Apache 2.0).</p>
 <button class="go" data-a="close">Ho capito</button></div></dialog>
 <dialog id="inv" aria-labelledby="it"><div class="dh"><h2 id="it">Fai entrare qualcuno</h2><button data-a="close" aria-label="Chiudi">×</button></div><div class="db" id="invb"></div></dialog>
+<dialog id="dtv" aria-labelledby="tvt"><div class="dh"><h2 id="tvt">Il tuo telefono sulla TV</h2><button data-a="close" aria-label="Chiudi">×</button></div><div class="db">
+<p>Sulla TV si vedrà tutto quello che c'è sul tuo telefono. Per questo il gioco ti toglie i segreti e mostra solo il paese.</p>
+<h3>1. Duplica lo schermo</h3><p><b>iPhone:</b> Centro di Controllo, poi Duplica schermo (il simbolo con due rettangoli).<br><b>Android:</b> tendina in alto, poi Trasmetti, Smart View o un nome simile.<br>Va bene anche il cavo HDMI. Accendi Non disturbare, così i messaggi non finiscono sulla TV.</p>
+<h3>2. Gira il telefono in orizzontale</h3><p>Sblocca la rotazione e alza il volume.</p>
+<h3>3. Scegli come partecipare</h3><button class="go" data-a="schermo" data-v="1">Gioco come sindaco</button><p class="sub">Tutti sanno che stai con il villaggio. Discuti e voti, ma non hai un ruolo segreto.</p><button class="alt" data-a="schermo" data-v="0">Non gioco, faccio solo da schermo</button></div></dialog>
+<dialog id="dregia" aria-labelledby="ret"><div class="dh"><h2 id="ret">Comandi</h2><button data-a="close" aria-label="Chiudi">×</button></div><div class="db" id="regiab"></div></dialog>
 <script src="/qrcode.js"></script><script src="/disegni.js"></script><script src="/suono.js"></script><script src="/app.js"></script>
 </body></html>

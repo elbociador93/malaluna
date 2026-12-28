@@ -18,6 +18,9 @@ const byId = (room, id) => room.players.find(p => p.id === id);
 const token = () => randomBytes(16).toString('hex');
 const vivi = room => room.players.filter(p => p.vivo);
 const lupi = room => vivi(room).filter(p => p.ruolo === 'lupo');
+// Un telefono duplicato sulla TV mostra tutto a tutti: chi lo usa gioca come sindaco, un ruolo senza segreti, oppure non gioca.
+const giocatori = room => room.players.filter(p => online(p) && !(p.schermo && !p.gioca));
+const segreti = room => vivi(room).filter(p => !p.schermo);
 const conRuolo = (room, r) => room.players.find(p => p.ruolo === r);
 
 // ---- Stanze
@@ -31,7 +34,7 @@ function addPlayer(room, name) {
     return same;
   }
   if (room.players.length >= MAX) err('Il paese è pieno: massimo ' + MAX + ' giocatori.');
-  const p = { id: 'p' + (++room.n), token: token(), name, look: room.n - 1, wins: 0, vivo: false, ruolo: null, seen: Date.now(), open: 0, on: true };
+  const p = { id: 'p' + (++room.n), token: token(), name, look: room.n - 1, wins: 0, schermo: false, gioca: true, vivo: false, ruolo: null, seen: Date.now(), open: 0, on: true };
   room.players.push(p); bump(room);
   return p;
 }
@@ -73,15 +76,15 @@ function fase(room, nome, basi, secondi, min = 0) {
   bump(room);
 }
 function inizia(room) {
-  const dentro = room.players.filter(p => online(p)), n = dentro.length;
+  const dentro = giocatori(room), n = dentro.length, sindaco = dentro.find(p => p.schermo);
   if (n < MIN) err(`Servono almeno ${MIN} giocatori.`);
   const rapida = n < PIENA, nl = rapida ? 1 : quantiLupi(n), extra = rapida ? [] : room.extra.filter(e => e !== 'innamorati');
   if (nl + 2 + extra.length > n - 1) err('Troppi ruoli extra per così pochi giocatori: spegnine uno.');
-  const mazzo = mescola([...Array(nl).fill('lupo'), 'veggente', 'guardia', ...extra, ...Array(n).fill('contadino')].slice(0, n));
+  const mazzo = mescola([...Array(nl).fill('lupo'), 'veggente', 'guardia', ...extra, ...Array(n).fill('contadino')].slice(0, sindaco ? n - 1 : n));
   Object.assign(room, vuota(), { rapida, inGioco: n, partite: room.partite + 1 });
   room.players.forEach(p => Object.assign(p, { vivo: false, ruolo: null, svelato: false, uscita: null, amore: null, saputo: [], ultimaGuardia: null, cura: true, veleno: true, ferito: false, scommessa: null, fiuto: 0, pronto: false, vince: false }));
-  dentro.forEach((p, i) => { p.vivo = true; p.ruolo = mazzo[i]; });
-  if (!rapida && room.extra.includes('innamorati')) { const [a, b] = mescola(dentro); a.amore = b.id; b.amore = a.id; }
+  dentro.forEach(p => { p.vivo = true; p.ruolo = p === sindaco ? 'sindaco' : mazzo.pop(); if (p === sindaco) p.svelato = true; });
+  if (!rapida && room.extra.includes('innamorati')) { const [a, b] = mescola(dentro.filter(p => p !== sindaco)); a.amore = b.id; b.amore = a.id; }
   fase(room, 'ruoli', [], 60);
   room.voce = [room.partite === 1 ? 'ruoli1' : 'ruoli2']; room.minAt = Date.now() + parla(room.voce);
 }
@@ -93,7 +96,7 @@ function notte(room) {
   room.indizi = !room.rapida && !room.indizioDato && spiriti >= (room.inGioco < 9 ? 1 : 2) && lupi(room).length ? indiziPossibili(room) : null;
   fase(room, 'notte', [room.rapida ? 'rapida' : room.giro === 1 ? 'prima' : 'notte'], 45, 12);
 }
-const fantasmi = room => room.players.filter(p => p.ruolo && !p.vivo && !p.via);
+const fantasmi = room => room.players.filter(p => p.ruolo && !p.vivo && !p.via && !p.schermo);
 const oggi = room => room.diario[room.diario.length - 1];
 // Chi ha più voti; in parità si estrae.
 function piuVotato(lista) {
@@ -113,7 +116,7 @@ function chiudiNotte(room) {
   if (vt) { v.saputo.push({ giro: room.giro, id: vt.id, name: vt.name, lupo: vt.ruolo === 'lupo' }); d.veggente = nome(vt); d.visto = vt.ruolo === 'lupo'; }
   d.preda = nome(byId(room, room.preda)); d.guardia = nome(gt); d.quieta = quieta;
   // Chi non ha poteri indica un sospetto: all'alba il paese sa chi è stato indicato di più.
-  const sosp = vivi(room).filter(p => !['lupo', 'guardia', 'veggente'].includes(p.ruolo));
+  const sosp = vivi(room).filter(p => !['lupo', 'guardia', 'veggente', 'sindaco'].includes(p.ruolo));
   sosp.forEach(p => { if (byId(room, room.scelte[p.id])?.ruolo === 'lupo') p.fiuto++; });
   const s = piuVotato(sosp.map(p => room.scelte[p.id])); room.sospetto = s.max >= 2 && s.top.length === 1 ? s.top[0] : null;
   if (room.indizi) {
@@ -127,7 +130,7 @@ function chiudiNotte(room) {
 }
 function esce(room, p, come) {
   if (!p || !p.vivo) return [];
-  p.vivo = false; p.uscita = come; p.svelato = room.svela;
+  p.vivo = false; p.uscita = come; p.svelato = room.svela || p.ruolo === 'sindaco';
   const out = [p.id];
   if (p.ruolo === 'cacciatore' && come !== 'via') (room.coda ||= []).push(p.id);
   const a = byId(room, p.amore);
@@ -223,11 +226,11 @@ function fine(room, chi) {
 
 // ---- Indizi dei fantasmi: sempre veri, mai decisivi
 function indiziPossibili(room) {
-  const v = vivi(room), l = lupi(room), altri = v.filter(p => p.ruolo !== 'lupo'), out = [];
+  const v = vivi(room), l = lupi(room), altri = v.filter(p => !['lupo', 'sindaco'].includes(p.ruolo)), out = [];
   const lettere = s => [...new Set(s.toUpperCase().normalize('NFD').replace(/[^A-Z]/g, ''))];
   const w = pesca(l), let1 = lettere(w.name).filter(c => { const n = altri.filter(p => lettere(p.name).includes(c)).length; return n >= 2 && n < altri.length; });
   if (let1.length) out.push(`Nel nome di un lupo c'è la lettera ${pesca(let1)}.`);
-  const gruppo = Math.min(v.length - 1, Math.max(3, Math.ceil(v.length / 2)));
+  const gruppo = Math.min(altri.length, Math.max(3, Math.ceil(v.length / 2)));
   if (gruppo >= 3) { const g = mescola([w, ...mescola(altri).slice(0, gruppo - 1)]).map(p => p.name); out.push(`C'è almeno un lupo tra ${g.slice(0, -1).join(', ')} e ${g[g.length - 1]}.`); }
   const vv = Object.entries(room.ultimiVoti), bersagli = mescola(l.map(x => room.ultimiVoti[x.id]).filter(a => a && vv.filter(([da, x]) => x === a && byId(room, da)?.vivo).length >= 2));
   if (bersagli.length && byId(room, bersagli[0])) out.push(`Un lupo ha votato contro ${byId(room, bersagli[0]).name}.`);
@@ -241,7 +244,7 @@ function remove(room, id) {
   const p = byId(room, id); if (!p) return;
   const inCorso = !['lobby', 'fine'].includes(room.phase) && p.ruolo;
   if (inCorso) { // resta nel racconto, ma fuori dal gioco
-    const era = p.vivo; esce(room, p, 'via'); p.via = true; p.svelato = room.svela; p.token = token(); p.on = false; p.seen = 0;
+    const era = p.vivo; esce(room, p, 'via'); p.via = true; p.svelato = room.svela || p.ruolo === 'sindaco'; p.token = token(); p.on = false; p.seen = 0;
     delete room.scelte[p.id]; room.coda = (room.coda || []).filter(x => x !== id);
     if (era && !room.rapida && !['spoglio', 'alba', 'verdetto', 'sparo', 'cacciatore'].includes(room.phase)) { const f = vincitore(room); if (f) { fine(room, f); } }
     if (era && room.rapida && p.ruolo === 'lupo') fine(room, 'villaggio');
@@ -264,9 +267,10 @@ function bersagli(room, me) {
   if (room.phase === 'cacciatore') return me.id === room.cacciatore ? vivi(room) : [];
   if (!me.vivo) return [];
   if (room.phase === 'voto') return me.ferito ? [] : votabili(room, me);
+  if (me.schermo) return [];
   if (room.phase === 'strega') return vivi(room).filter(p => p !== me);
   if (room.phase !== 'notte') return [];
-  if (me.ruolo === 'lupo') return vivi(room).filter(p => p.ruolo !== 'lupo');
+  if (me.ruolo === 'lupo') return vivi(room).filter(p => p.ruolo !== 'lupo' && !(room.giro === 1 && p.ruolo === 'sindaco')); // la prima notte il sindaco è al sicuro
   if (me.ruolo === 'guardia') return vivi(room).filter(p => p.id !== me.ultimaGuardia);
   return vivi(room).filter(p => p !== me);
 }
@@ -277,12 +281,19 @@ function act(code, tok, a) {
   const hostOnly = () => host || err('Può farlo solo chi ha creato la partita.');
   const inLobby = () => { hostOnly(); return room.phase === 'lobby'; };
   switch (a.type) {
-    case 'mode': if (!inLobby()) return; if (!['insieme', 'distanza'].includes(a.v)) err('Versione non valida.'); room.mode = a.v; bump(room); return;
+    case 'mode': if (!inLobby()) return; if (!['insieme', 'distanza'].includes(a.v)) err('Versione non valida.'); room.mode = a.v; if (a.v === 'distanza') room.players.forEach(p => { p.schermo = false; }); bump(room); return;
     case 'minuti': if (!inLobby()) return; if (!TEMPI.includes(a.v)) err('Tempo non valido.'); room.minuti = a.v; bump(room); return;
     case 'extra': if (!inLobby()) return; if (!EXTRA.includes(a.v)) err('Ruolo non valido.'); room.extra = room.extra.includes(a.v) ? room.extra.filter(x => x !== a.v) : [...room.extra, a.v]; bump(room); return;
     case 'svela': if (!inLobby()) return; room.svela = !room.svela; bump(room); return;
     case 'quieta': if (!inLobby()) return; room.quieta = !room.quieta; bump(room); return;
     case 'start': if (inLobby()) inizia(room); return;
+    case 'schermo': { // questo telefono va sulla TV (o smette)
+      if (room.mode !== 'insieme') err('Lo schermo sulla TV serve quando giocate tutti insieme.');
+      if (room.phase !== 'lobby' && me.ruolo) err('Puoi cambiarlo prima della prossima partita.');
+      const altro = room.players.find(p => p.schermo && p !== me);
+      if (a.v && altro) { if (online(altro)) err(`C'è già il telefono di ${altro.name} sulla TV.`); altro.schermo = false; }
+      me.schermo = !!a.v; me.gioca = a.gioca !== false; bump(room); return;
+    }
     case 'pronto': if (room.phase === 'ruoli' && me.vivo && !me.pronto) { me.pronto = true; bump(room); } return;
     case 'scegli': {
       if (!ora) return; const id = String(a.id || '');
@@ -325,7 +336,7 @@ function scade(room) {
 }
 // Hanno scelto tutti? I lupi devono anche essere d'accordo, altrimenti si aspetta la fine del tempo.
 function tuttiPronti(room) {
-  const v = vivi(room).filter(p => p.on);
+  const v = (room.phase === 'voto' ? vivi(room) : segreti(room)).filter(p => p.on);
   if (room.phase === 'ruoli') return v.every(p => p.pronto);
   if (room.phase === 'voto') return v.filter(p => !p.ferito).every(p => room.scelte[p.id]);
   if (room.phase === 'notte') return v.every(p => room.scelte[p.id]) && new Set(lupi(room).filter(p => p.on).map(p => room.scelte[p.id])).size <= 1;
@@ -335,18 +346,18 @@ function tuttiPronti(room) {
 
 // ---- Quello che vede UN telefono o UNA TV. I segreti degli altri non escono mai dal server.
 function view(room, me) {
-  const ph = room.phase, tutto = ph === 'fine', spirito = !!me.ruolo && !me.vivo && ph !== 'lobby', gioca = ph !== 'lobby' && !!me.ruolo;
+  const ph = room.phase, tutto = ph === 'fine', schermo = !!me.tv || !!me.schermo, spirito = !!me.ruolo && !me.vivo && !schermo && ph !== 'lobby', gioca = ph !== 'lobby' && !!me.ruolo;
   const branco = gioca && me.ruolo === 'lupo';
-  const v = vivi(room).filter(p => p.on), attesi = ph === 'voto' ? v.filter(p => !p.ferito) : v;
-  const conTv = room.screens.some(s => s.on);
+  const attesi = ph === 'voto' ? vivi(room).filter(p => p.on && !p.ferito) : segreti(room).filter(p => p.on);
+  const conTv = room.screens.some(s => s.on) || room.players.some(p => p.schermo && p.on && !p.via);
   const out = {
-    code: room.code, v: room.v, me: me.id, tv: !!me.tv, host: room.hostId, mode: room.mode, phase: ph, passo: room.passo || 0, giro: room.giro, rapida: room.rapida,
-    minuti: room.minuti, tempi: TEMPI, extra: room.extra, svela: room.svela, quieta: room.quieta, partite: room.partite, screens: room.screens.filter(s => s.on).length,
+    code: room.code, v: room.v, me: me.id, tv: schermo, telefono: !!me.schermo, giocaSchermo: !!me.gioca, host: room.hostId, mode: room.mode, phase: ph, passo: room.passo || 0, giro: room.giro, rapida: room.rapida,
+    minuti: room.minuti, tempi: TEMPI, extra: room.extra, svela: room.svela, quieta: room.quieta, partite: room.partite, screens: room.screens.filter(s => s.on).length, sullaTv: room.players.filter(p => p.schermo && p.on && !p.via).map(p => p.name)[0] || null,
     left: room.pausa || (room.deadline ? Math.max(0, room.deadline - Date.now()) : null), pausa: !!room.pausa, durata: room.durata, ruoli: ph === 'lobby' ? null : room.players.filter(p => p.ruolo).length,
     // A voce parla la TV; senza TV il telefono di chi ha creato la partita. A distanza ognuno sente il proprio.
-    narra: me.tv || (room.mode === 'distanza' ? true : !conTv && me.id === room.hostId), voce: room.voce, testo: room.voce.map(k => VOCI[k]),
+    narra: schermo || (room.mode === 'distanza' ? true : !conTv && me.id === room.hostId), voce: room.voce, testo: room.voce.map(k => VOCI[k]),
     players: room.players.map(p => ({
-      id: p.id, name: p.name, look: p.look, on: p.on, via: !!p.via, wins: p.wins, vivo: ph === 'lobby' || p.vivo, attesa: ph !== 'lobby' && !p.ruolo, ferito: !!p.ferito,
+      id: p.id, name: p.name, look: p.look, on: p.on, via: !!p.via, wins: p.wins, schermo: p.schermo, regista: p.schermo && !p.gioca, vivo: ph === 'lobby' || p.vivo, attesa: ph !== 'lobby' && !p.ruolo, ferito: !!p.ferito,
       ruolo: ph !== 'lobby' && (tutto || spirito || p.svelato || p.id === me.id || (branco && p.ruolo === 'lupo')) ? p.ruolo : null,
       uscita: p.uscita || null, svelato: !!p.svelato, votato: ph === 'voto' ? !!room.scelte[p.id] : undefined
     })),
@@ -355,8 +366,9 @@ function view(room, me) {
     ballottaggio: ph === 'voto' ? room.ballottaggio : null, voti: ph === 'spoglio' ? room.voti : null, passoVoto: room.passoVoto, primoVoto: room.primoVoto, esito: ph === 'verdetto' ? room.esito : null,
     cacciatore: ph === 'cacciatore' ? room.cacciatore : null
   };
-  if (ph === 'lobby') { const n = room.players.filter(p => p.on).length; out.previsti = { n, min: MIN, rapida: n < PIENA, lupi: n < PIENA ? 1 : quantiLupi(n) }; }
-  if (gioca && !me.tv) {
+  if (ph === 'lobby') { const n = giocatori(room).length; out.previsti = { n, min: MIN, rapida: n < PIENA, lupi: n < PIENA ? 1 : quantiLupi(n) }; }
+  if (gioca && me.schermo) { out.io = { ruolo: me.ruolo, vivo: me.vivo, ferito: me.ferito, scelta: room.scelte[me.id] || null }; out.toccabili = bersagli(room, me).map(p => p.id); }
+  if (gioca && !schermo) {
     const amato = byId(room, me.amore);
     out.io = { ruolo: me.ruolo, vivo: me.vivo, pronto: me.pronto, ferito: me.ferito, amore: amato ? amato.name : null, scelta: room.scelte[me.id] || null, scommessa: me.scommessa, via: me.via };
     if (me.ruolo === 'veggente') out.io.saputo = me.saputo;

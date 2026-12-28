@@ -10,12 +10,13 @@ function apri(n, prepara = () => {}) {
   return { c, t, room, vedi: i => G.view(room, room.players[i]), fa: (i, type, x) => G.act(c, t[i], { type, passo: room.passo, ...x }) };
 }
 const avanti = (g, ms = 1000) => { T += ms; g.room.players.forEach(p => { if (!p.via) p.seen = T; }); g.room.screens.forEach(s => { s.seen = T; }); G.tick(T); };
-function controlla(g) { // nessun telefono riceve ruoli che non deve conoscere
+function controlla(g) {
+  g.room.players.forEach((p, i) => { if (!p.schermo || g.room.phase === 'fine') return; const v = g.vedi(i); assert(v.tv && !v.io?.saputo && !v.io?.indizi); v.players.forEach(x => { if (x.ruolo) assert(x.svelato, 'il telefono sulla TV svela un ruolo'); }); }); // nessun telefono riceve ruoli che non deve conoscere
   const r = g.room, tv = G.view(r, { id: 'tv', tv: true });
   if (r.phase !== 'fine') tv.players.forEach(p => { if (p.ruolo) assert(p.svelato, 'la TV svela un ruolo'); });
   assert(!tv.io && !tv.toccabili);
   r.players.forEach((me, i) => { const v = g.vedi(i);
-    if (r.phase !== 'fine' && me.vivo) v.players.forEach(p => { if (p.ruolo && p.id !== me.id && !p.svelato) assert(me.ruolo === 'lupo' && p.ruolo === 'lupo', 'ruolo trapelato'); });
+    if (r.phase !== 'fine' && me.vivo && !me.schermo) v.players.forEach(p => { if (p.ruolo && p.id !== me.id && !p.svelato) assert(me.ruolo === 'lupo' && p.ruolo === 'lupo', 'ruolo trapelato'); });
     if (me.ruolo !== 'strega') assert(!v.io || v.io.preda === undefined); });
   assert(!JSON.stringify(tv).includes('intese'));
 }
@@ -26,7 +27,7 @@ function gioca(g, astuto = false) {
     room.players.forEach((p, i) => {
       if (p.via) return; const v = g.vedi(i);
       if (room.phase === 'ruoli') g.fa(i, 'pronto');
-      if (v.io && !v.io.vivo && !v.io.scommessa) g.fa(i, 'scommetti', { v: caso(['lupi', 'villaggio']) });
+      if (v.io && !v.tv && !v.io.vivo && !v.io.scommessa) g.fa(i, 'scommetti', { v: caso(['lupi', 'villaggio']) });
       if (v.io?.indizi && !room.scelte[p.id]) return g.fa(i, 'scegli', { id: caso(v.io.indizi).id });
       if (!v.toccabili?.length || room.scelte[p.id]) return;
       let id = caso(v.toccabili);
@@ -46,18 +47,23 @@ function gioca(g, astuto = false) {
 }
 if (process.argv[2] === 'equilibrio') {
   for (const n of [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20]) for (const q of n < 6 ? [false] : [false, true]) { const c = {}; let giri = 0; const N = 400;
-    for (let k = 0; k < N; k++) { const g = apri(n, (f, r) => { if (q) f('quieta'); }); const r = gioca(g, true); c[r.chi] = (c[r.chi] || 0) + 1; giri += r.giri; G.rooms.clear(); }
+    for (let k = 0; k < N; k++) { const g = apri(n, (f, r) => { if (q) f('quieta'); }); if (process.argv[3]) g.fa(0, 'schermo', { v: true }); const r = gioca(g, true); c[r.chi] = (c[r.chi] || 0) + 1; giri += r.giri; G.rooms.clear(); }
     console.log(n, q ? 'prima notte quieta' : 'normale', 'villaggio', Math.round(100 * (c.villaggio || 0) / N) + '%', 'notti', (giri / N).toFixed(1)); }
   process.exit();
 }
 const esiti = {}, viste = new Set();
 for (let k = 0; k < 600; k++) {
   const n = 4 + k % 17, g = apri(n, (f, room) => { for (const e of ['strega', 'cacciatore', 'innamorati', 'matto']) if (n > 8 && Math.random() < .6) f('extra', { v: e }); if (Math.random() < .5) f('svela'); if (Math.random() < .3) f('quieta'); if (k % 3 === 0) f('mode', { v: 'distanza' }); });
-  if (k % 2) G.screen(g.c);
+  if (k % 2) G.screen(g.c); else if (k % 3) g.fa(k % 5 % n, 'schermo', { v: true, gioca: n < 5 || k % 4 > 0 });
   const r = gioca(g); esiti[r.chi] = (esiti[r.chi] || 0) + 1; r.fasi.forEach(f => viste.add(f)); G.rooms.clear();
 }
 for (const f of ['ruoli', 'notte', 'strega', 'alba', 'giorno', 'voto', 'spoglio', 'verdetto', 'cacciatore', 'sparo']) assert(viste.has(f), 'fase mai vista: ' + f);
 for (const f of ['villaggio', 'lupi', 'matto']) assert(esiti[f], 'finale mai visto: ' + f);
+// Il telefono duplicato sulla TV
+{ const g = apri(7), r = g.room; g.fa(2, 'schermo', { v: true }); assert.throws(() => g.fa(3, 'schermo', { v: true }), /già il telefono/);
+  g.fa(0, 'start'); assert.equal(r.players[2].ruolo, 'sindaco'); assert(g.vedi(2).narra && !g.vedi(0).narra); assert.equal(g.vedi(4).players[2].ruolo, 'sindaco'); assert.throws(() => g.fa(2, 'schermo', { v: false }), /prossima/);
+  while (r.phase === 'ruoli') avanti(g); const l = r.players.findIndex(p => p.ruolo === 'lupo'); g.fa(l, 'scegli', { id: r.players[2].id }); assert(!r.scelte[r.players[l].id], 'la prima notte il sindaco è al sicuro');
+  const h = apri(5); h.fa(0, 'schermo', { v: true, gioca: false }); h.fa(0, 'start'); assert.equal(h.room.players[0].ruolo, null); assert(h.vedi(0).tv && h.room.rapida); }
 // Situazioni precise
 { const L = { id: 'a', ruolo: 'lupo', vivo: true, amore: 'b' }, C = { id: 'b', ruolo: 'contadino', vivo: true, amore: 'a' };
   assert.equal(G.vincitore({ players: [L, C] }), 'amore'); assert.equal(G.vincitore({ players: [{ ...L, amore: null }, { ...C, amore: null }] }), 'lupi'); assert.equal(G.vincitore({ players: [C] }), 'villaggio'); assert.equal(G.vincitore({ players: [] }), 'vuoto'); }
