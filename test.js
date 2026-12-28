@@ -1,0 +1,78 @@
+// Gioca da solo molte partite, con tutti i ruoli, e controlla regole e segreti.
+const assert = require('assert');
+let T = 1e12; Date.now = () => T;
+const G = require('./gioco');
+const caso = a => a[Math.floor(Math.random() * a.length)];
+function apri(n, prepara = () => {}) {
+  const h = G.create('Gioc0'), t = [h.token], c = h.code;
+  for (let i = 1; i < n; i++) t.push(G.join(c, 'Gioc' + i).token);
+  const room = G.rooms.get(c); prepara((type, x) => G.act(c, h.token, { type, ...x }), room);
+  return { c, t, room, vedi: i => G.view(room, room.players[i]), fa: (i, type, x) => G.act(c, t[i], { type, passo: room.passo, ...x }) };
+}
+const avanti = (g, ms = 1000) => { T += ms; g.room.players.forEach(p => { if (!p.via) p.seen = T; }); g.room.screens.forEach(s => { s.seen = T; }); G.tick(T); };
+function controlla(g) { // nessun telefono riceve ruoli che non deve conoscere
+  const r = g.room, tv = G.view(r, { id: 'tv', tv: true });
+  if (r.phase !== 'fine') tv.players.forEach(p => { if (p.ruolo) assert(p.svelato, 'la TV svela un ruolo'); });
+  assert(!tv.io && !tv.toccabili);
+  r.players.forEach((me, i) => { const v = g.vedi(i);
+    if (r.phase !== 'fine' && me.vivo) v.players.forEach(p => { if (p.ruolo && p.id !== me.id && !p.svelato) assert(me.ruolo === 'lupo' && p.ruolo === 'lupo', 'ruolo trapelato'); });
+    if (me.ruolo !== 'strega') assert(!v.io || v.io.preda === undefined); });
+  assert(!JSON.stringify(tv).includes('intese'));
+}
+function gioca(g, astuto = false) {
+  const { room } = g; g.fa(0, 'start'); let passi = 0, fasi = [];
+  while (room.phase !== 'fine') {
+    if (fasi[fasi.length - 1] !== room.phase) fasi.push(room.phase); controlla(g);
+    room.players.forEach((p, i) => {
+      if (p.via) return; const v = g.vedi(i);
+      if (room.phase === 'ruoli') g.fa(i, 'pronto');
+      if (v.io && !v.io.vivo && !v.io.scommessa) g.fa(i, 'scommetti', { v: caso(['lupi', 'villaggio']) });
+      if (v.io?.indizi && !room.scelte[p.id]) return g.fa(i, 'scegli', { id: caso(v.io.indizi).id });
+      if (!v.toccabili?.length || room.scelte[p.id]) return;
+      let id = caso(v.toccabili);
+      if (room.phase === 'notte' && p.ruolo === 'lupo' && v.io.intese.length) id = v.io.intese[0].a;
+      if (room.phase === 'notte' && p.ruolo === 'veggente') id = caso(v.toccabili.filter(x => !p.saputo.some(s => s.id === x)).concat(v.toccabili.slice(0, 1)));
+      if (room.phase === 'strega') id = p.ruolo === 'strega' ? caso(['cura', 'niente', id]) : 'niente';
+      if (astuto && room.phase === 'voto') { // il veggente convince parte del paese
+        const vg = room.players.find(x => x.ruolo === 'veggente' && x.vivo), noto = vg && vg.saputo.find(s => s.lupo && v.toccabili.includes(s.id));
+        if (noto && p.ruolo !== 'lupo' && Math.random() < .75) id = noto.id;
+      }
+      g.fa(i, 'scegli', { id });
+    });
+    if (room.phase === 'giorno' && Math.random() < .5) g.fa(0, 'voto');
+    avanti(g); assert(++passi < 5000, 'partita bloccata in ' + room.phase);
+  }
+  controlla(g); return { chi: room.fine, fasi, giri: room.giro };
+}
+if (process.argv[2] === 'equilibrio') {
+  for (const n of [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20]) for (const q of n < 6 ? [false] : [false, true]) { const c = {}; let giri = 0; const N = 400;
+    for (let k = 0; k < N; k++) { const g = apri(n, (f, r) => { if (q) f('quieta'); }); const r = gioca(g, true); c[r.chi] = (c[r.chi] || 0) + 1; giri += r.giri; G.rooms.clear(); }
+    console.log(n, q ? 'prima notte quieta' : 'normale', 'villaggio', Math.round(100 * (c.villaggio || 0) / N) + '%', 'notti', (giri / N).toFixed(1)); }
+  process.exit();
+}
+const esiti = {}, viste = new Set();
+for (let k = 0; k < 600; k++) {
+  const n = 4 + k % 17, g = apri(n, (f, room) => { for (const e of ['strega', 'cacciatore', 'innamorati', 'matto']) if (n > 8 && Math.random() < .6) f('extra', { v: e }); if (Math.random() < .5) f('svela'); if (Math.random() < .3) f('quieta'); if (k % 3 === 0) f('mode', { v: 'distanza' }); });
+  if (k % 2) G.screen(g.c);
+  const r = gioca(g); esiti[r.chi] = (esiti[r.chi] || 0) + 1; r.fasi.forEach(f => viste.add(f)); G.rooms.clear();
+}
+for (const f of ['ruoli', 'notte', 'strega', 'alba', 'giorno', 'voto', 'spoglio', 'verdetto', 'cacciatore', 'sparo']) assert(viste.has(f), 'fase mai vista: ' + f);
+for (const f of ['villaggio', 'lupi', 'matto']) assert(esiti[f], 'finale mai visto: ' + f);
+// Situazioni precise
+{ const L = { id: 'a', ruolo: 'lupo', vivo: true, amore: 'b' }, C = { id: 'b', ruolo: 'contadino', vivo: true, amore: 'a' };
+  assert.equal(G.vincitore({ players: [L, C] }), 'amore'); assert.equal(G.vincitore({ players: [{ ...L, amore: null }, { ...C, amore: null }] }), 'lupi'); assert.equal(G.vincitore({ players: [C] }), 'villaggio'); assert.equal(G.vincitore({ players: [] }), 'vuoto'); }
+{ const g = apri(3); assert.throws(() => g.fa(0, 'start'), /almeno 4/); }
+{ const g = apri(6, f => ['strega', 'cacciatore', 'matto'].forEach(v => f('extra', { v }))); assert.throws(() => g.fa(0, 'start'), /Troppi ruoli/); }
+{ const g = apri(9); assert.throws(() => g.fa(1, 'start'), /solo chi ha creato/); g.fa(0, 'start');
+  const r = g.room; g.t.forEach((_, i) => g.fa(i, 'pronto')); avanti(g, 500); assert.equal(r.phase, 'ruoli', 'la voce va lasciata finire'); while (r.phase === 'ruoli') avanti(g);
+  assert.equal(r.phase, 'notte'); const di = x => r.players.findIndex(p => p.ruolo === x), v = di('contadino'), gu = di('guardia'), lup = r.players.map((p, i) => p.ruolo === 'lupo' ? i : -1).filter(i => i >= 0);
+  assert.equal(lup.length, 2); g.fa(lup[0], 'scegli', { id: r.players[lup[1]].id }); assert(!r.scelte[r.players[lup[0]].id], 'un lupo non colpisce un lupo');
+  lup.forEach(i => g.fa(i, 'scegli', { id: r.players[v].id })); g.fa(gu, 'scegli', { id: r.players[v].id }); while (r.phase === 'notte') avanti(g);
+  assert.equal(r.phase, 'alba'); assert(r.players[v].vivo, 'la guardia salva'); while (r.phase === 'alba') avanti(g);
+  g.fa(0, 'pausa'); const f = r.phase; avanti(g, 1e6); assert.equal(r.phase, f, 'la pausa ferma tutto'); g.fa(0, 'pausa'); g.fa(0, 'voto'); while (r.phase === 'voto') avanti(g); while (r.phase !== 'notte') avanti(g);
+  g.fa(gu, 'scegli', { id: r.players[v].id }); assert(!r.scelte[r.players[gu].id], 'la guardia non protegge due volte di fila la stessa persona');
+  lup.forEach(i => g.fa(0, 'kick', { id: r.players[i].id })); if (lup[0] !== 0 && lup[1] !== 0) assert.equal(r.fine, 'villaggio'); }
+{ const g = apri(7, f => f('mode', { v: 'distanza' })), r = g.room; g.fa(0, 'start'); while (r.phase === 'ruoli') avanti(g);
+  const l = r.players.findIndex(p => p.ruolo === 'lupo'), a = r.players.findIndex(p => p.ruolo !== 'lupo'); g.fa(l, 'chat', { testo: 'segreto' });
+  assert(!JSON.stringify(g.vedi(a)).includes('segreto')); assert.throws(() => g.fa(a, 'chat', { testo: 'ciao' }), /non puoi/); }
+console.log('Tutto a posto.', JSON.stringify(esiti)); process.exit();
