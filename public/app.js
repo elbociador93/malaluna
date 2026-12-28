@@ -156,7 +156,7 @@ function fine(){const v=S.fine.vince.includes(S.me);return `<section class="col"
 
 // ---- TV
 function tv(){const p=S.phase,sind=S.telefono&&S.io&&S.io.vivo,capo=S.players.find(x=>x.ruolo==='sindaco'),sub=s=>`<p>${s}</p>`,voce=()=>sub(esc(S.testo.join(' ')));let m='';
-  if(p==='lobby')m=`<div class="tvl">${qr(link())}<div><h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p>${S.telefono?`<p>${chiGioca()}</p>`:''}</div></div>`;
+  if(p==='lobby')m=`<div class="tvl">${qr(link())}<div><h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p>${S.telefono&&S.previsti.n<S.previsti.min?`<p>${chiGioca()}</p>`:''}</div></div>`;
   else if(p==='ruoli')m=`<h1>Benvenuti a Malaluna</h1>${sub(`${capo?`${esc(capo.name)} è il sindaco: sta con il villaggio. `:''}Guardate il telefono di nascosto. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='notte')m=`<h1>${S.rapida?'L\'unica notte':'Notte '+S.giro}</h1>${sub(`Occhi sul telefono. Hanno scelto ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='strega')m=`<h1>Ancora notte</h1>${sub(`Scegliete di nuovo. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
@@ -187,7 +187,7 @@ function render(){const isTv=!!(S&&S.tv)||TVURL&&!S;document.body.className='s-'
   av.hidden=!c;if(c){av.dataset.a=c[0];av.textContent=c[1];av.disabled=S.phase==='lobby'&&S.previsti.n<S.previsti.min}$('regia').hidden=!(S&&S.telefono);
   chat();if($('inv').open)invite();if($('dregia').open)regia()}
 function regia(){if(!S||!S.telefono){$('dregia').close();return}const h=eHost(),l=S.phase==='lobby',d=document.createElement('div');
-  d.innerHTML=`<p>Tutto quello che apri qui si vede sulla TV.</p>${l?`<p>${S.giocaSchermo?'Giochi come sindaco.':'Fai solo da schermo.'}</p>${h?regole():''}<button class="alt" data-a="toglitv">Togli il mio telefono dalla TV</button>`:h?`<button class="alt" data-a="reset">${ask==='reset'?'Tocca ancora: la partita finisce':'Ferma e torna all\'inizio'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button>`;morph($('regiab'),d)}
+  d.innerHTML=`<p>Tutto quello che apri qui si vede sulla TV.</p>${l?`<p>${chiGioca()} ${S.giocaSchermo?'Giochi come sindaco.':'Fai solo da schermo.'}</p>${h?regole():''}<button class="alt" data-a="toglitv">Togli il mio telefono dalla TV</button>`:h?`<button class="alt" data-a="reset">${ask==='reset'?'Tocca ancora: la partita finisce':'Ferma e torna all\'inizio'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button>`;morph($('regiab'),d)}
 // A tutto schermo e in orizzontale, dove il telefono lo permette
 async function pieno(){try{const e=document.documentElement;await (e.requestFullscreen||e.webkitRequestFullscreen).call(e);await screen.orientation.lock('landscape')}catch(e){}}
 let ultimo=0;

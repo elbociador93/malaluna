@@ -29,7 +29,7 @@ function disegna(P,o={}){const righe=file(Math.max(1,P.length)),nr=righe.length;
   <g id="sfondo"><g transform="translate(0 ${alti})"><path class="m1" d="M0 640 170 430l90 80 190-230 150 190 110-90 210 250 170-260 130 150 120-110 260 260V${H-alti}H0z"/><path class="neve1" d="m450 280-88 107 40 8 26-24 30 34 28-30 50 8zM1090 380l-78 118 42-10 26 20 34-30 38-26zM260 510l-90-80-52 65 40-6 30 14 24-16z"/>
   <path class="m2" d="M0 700q180-120 380-60t420-20 400 30 400-40v${H-alti-610}H0z"/>${pini(690,30,95,'var(--bosco)',3)}
   <g class="occhi">${[[210,662],[770,650],[1180,668],[1490,640]].map(([x,y],i)=>`<g style="animation-delay:-${i*3.1}s"><ellipse cx="${x}" cy="${y}" rx="5" ry="3.500"/><ellipse cx="${x+17}" cy="${y}" rx="5" ry="3.500"/></g>`).join('')}</g></g>
-  <path class="suolo" d="M0 ${nr===1?700:nr===2?540:440}q400-50 800-14t800-10V${H}H0z"/>${nr>1?`<path class="suolo2" d="M0 ${nr===2?745:600}q500-44 900-6t700-16V${H}H0z"/>`:''}${nr>2?`<path class="suolo" d="M0 765q460-38 860-4t740-14V${H}H0z"/>`:''}</g><use href="#sfondo" transform="translate(2 0) scale(-1 1)"/><use href="#sfondo" transform="translate(3198 0) scale(-1 1)"/>${case_}${nomi}</svg>`}
+  <path class="suolo" d="M0 ${nr===1?700:nr===2?540:440}q400-50 800-14t800-10V${H}H0z"/>${nr>1?`<path class="suolo2" d="M0 ${nr===2?745:600}q500-44 900-6t700-16V${H}H0z"/>`:''}${nr>2?`<path class="suolo" d="M0 765q460-38 860-4t740-14V${H}H0z"/>`:''}</g><use href="#sfondo" transform="translate(8 0) scale(-1 1)"/><use href="#sfondo" transform="translate(3192 0) scale(-1 1)"/>${case_}${nomi}</svg>`}
 return{disegna,ico,esc}})();
 window.RUOLI={
   lupo:{n:'Lupo',d:'Ogni notte scegli con il branco chi colpire. Di giorno fingi di essere come gli altri.',c:'#e2553f'},
