@@ -28,6 +28,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/state') return send(res, 200, await G.state(b.code, b.token, b.v, 20000, stop => res.on('close', stop)));
     if (u.pathname === '/api/create') return send(res, 200, G.create(b.name));
     if (u.pathname === '/api/join') return send(res, 200, G.join(b.code, b.name));
+    if (u.pathname === '/api/tv') return send(res, 200, G.tv());
     if (u.pathname === '/api/screen') return send(res, 200, G.screen(b.code));
     if (u.pathname === '/api/act') { G.act(b.code, b.token, b); return send(res, 200, { ok: true }); }
     send(res, 404, { error: 'Pagina non trovata.' });

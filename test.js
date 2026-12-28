@@ -64,6 +64,16 @@ for (const f of ['villaggio', 'lupi', 'matto']) assert(esiti[f], 'finale mai vis
   g.fa(0, 'start'); assert.equal(r.players[2].ruolo, 'sindaco'); assert(g.vedi(2).narra && !g.vedi(0).narra); assert.equal(g.vedi(4).players[2].ruolo, 'sindaco'); assert.throws(() => g.fa(2, 'schermo', { v: false }), /prossima/);
   while (r.phase === 'ruoli') avanti(g); const l = r.players.findIndex(p => p.ruolo === 'lupo'); g.fa(l, 'scegli', { id: r.players[2].id }); assert(!r.scelte[r.players[l].id], 'la prima notte il sindaco è al sicuro');
   const h = apri(5); h.fa(0, 'schermo', { v: true, gioca: false }); h.fa(0, 'start'); assert.equal(h.room.players[0].ruolo, null); assert(h.vedi(0).tv && h.room.rapida); }
+// La TV apre la stanza da sola, chi inquadra entra, si parte quando tutti sono pronti
+{ const tv = G.tv(), r = G.rooms.get(tv.code); assert.equal(r.players.length, 0); const t = [], ctl = () => { T += 1000; r.players.forEach(p => { p.seen = T; }); r.screens.forEach(s => { s.seen = T; }); G.tick(T); };
+  for (let i = 0; i < 5; i++) t.push(G.join(tv.code, 'G' + i).token); const io = (i, type, x) => G.act(tv.code, t[i], { type, passo: r.passo, ...x }); assert.equal(r.hostId, r.players[0].id);
+  assert(G.view(r, r.players[0]).narra, 'finché la TV è muta parla il telefono di chi guida'); G.act(tv.code, tv.token, { type: 'audio', v: true }); assert(!G.view(r, r.players[0]).narra);
+  [0, 1, 2, 3].forEach(i => io(i, 'pronto')); for (let k = 0; k < 20; k++) ctl(); assert.equal(r.phase, 'lobby', 'non parte se manca un pronto');
+  io(4, 'pronto'); ctl(); assert(r.deadline); t.push(G.join(tv.code, 'Tardi').token); ctl(); assert.equal(r.deadline, 0, 'chi entra ferma il conto alla rovescia');
+  io(5, 'pronto'); for (let k = 0; k < 8; k++) ctl(); assert.equal(r.phase, 'ruoli'); io(0, 'reset'); assert(r.players.every(p => !p.pronto), 'a ogni partita si ridà il pronto');
+  for (let i = 0; i < 6; i++) io(i, 'leave'); assert(G.rooms.has(tv.code) && r.phase === 'lobby' && !r.hostId, 'la TV resta pronta');
+  const h = G.create('Io'), st = G.rooms.get(h.code); assert.throws(() => G.act(h.code, h.token, { type: 'collega', codice: 'ZZZZZZ' }), /non trovata/); G.act(h.code, h.token, { type: 'collega', codice: tv.code }); assert.equal(st.screens.length, 1);
+  G.state(tv.code, tv.token, 0).then(v => { if (v.code !== h.code) { console.error('la TV non ha seguito la stanza'); process.exit(1); } }); }
 // Situazioni precise
 { const L = { id: 'a', ruolo: 'lupo', vivo: true, amore: 'b' }, C = { id: 'b', ruolo: 'contadino', vivo: true, amore: 'a' };
   assert.equal(G.vincitore({ players: [L, C] }), 'amore'); assert.equal(G.vincitore({ players: [{ ...L, amore: null }, { ...C, amore: null }] }), 'lupi'); assert.equal(G.vincitore({ players: [C] }), 'villaggio'); assert.equal(G.vincitore({ players: [] }), 'vuoto'); }
@@ -81,4 +91,4 @@ for (const f of ['villaggio', 'lupi', 'matto']) assert(esiti[f], 'finale mai vis
 { const g = apri(7, f => f('mode', { v: 'distanza' })), r = g.room; g.fa(0, 'start'); while (r.phase === 'ruoli') avanti(g);
   const l = r.players.findIndex(p => p.ruolo === 'lupo'), a = r.players.findIndex(p => p.ruolo !== 'lupo'); g.fa(l, 'chat', { testo: 'segreto' });
   assert(!JSON.stringify(g.vedi(a)).includes('segreto')); assert.throws(() => g.fa(a, 'chat', { testo: 'ciao' }), /non puoi/); }
-console.log('Tutto a posto.', JSON.stringify(esiti)); process.exit();
+setImmediate(() => { console.log('Tutto a posto.', JSON.stringify(esiti)); process.exit(); });
