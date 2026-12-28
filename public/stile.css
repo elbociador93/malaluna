@@ -14,7 +14,7 @@ h1,h2,h3,.brand{font-family:Titoli,Georgia,serif;font-weight:600;line-height:1.0
 :focus-visible{outline:3px solid var(--luce);outline-offset:3px}
 #scena{position:fixed;inset:0;z-index:-2}#neve{position:fixed;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%}
 .paese{width:100%;height:100%;display:block}
-.m1{fill:var(--m1)}.neve1{fill:var(--neve2);opacity:.6}.m2{fill:var(--m2)}.suolo{fill:var(--neve)}.suolo2{fill:var(--neve2)}.luna circle{fill:var(--luna)}.luna .cr{fill:#0001}
+.m1{fill:var(--m1)}.neve1{fill:var(--neve2);opacity:.6}.m2{fill:var(--m2)}.suolo{fill:var(--neve);stroke:var(--neve);stroke-width:4}.suolo2{fill:var(--neve2);stroke:var(--neve2);stroke-width:4}.m2{stroke:var(--m2);stroke-width:2}.luna circle{fill:var(--luna)}.luna .cr{fill:#0001}
 .f{fill:#161428}.f.on{fill:var(--luce)}.s-giorno .f.on{fill:#ffd894}.s-giorno .alone{opacity:.25}.fumo{fill:#fff;opacity:.28}
 .casa text{fill:#101a3c;font-family:Testo;font-weight:700;text-anchor:middle}body.s-notte .casa text,body.s-rossa .casa text{fill:#0a1230}.nomi text{paint-order:stroke;stroke:var(--neve2);stroke-width:7px;stroke-linejoin:round}.casa .ruolo{font-weight:500}.casa .conta{fill:#2a1406}.casa .bollo{fill:var(--luce);stroke:#2a1406;stroke-width:3}
 .spenta>g:first-child>path:not(.x){filter:brightness(.62)}.spenta text{opacity:.78}.via{opacity:.55}.anima{fill:#f2f6ff;opacity:.85;color:#f2f6ff}.anima path{fill:#f2f6ff}
