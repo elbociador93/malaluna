@@ -4,13 +4,21 @@ const VOCI = require('./voci');
 let DURATE = {}; try { DURATE = require('./public/voce/durate.json'); } catch { /* senza registrazioni si usano tempi stimati */ }
 
 const rooms = new Map();
-const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, MIN = 4, PIENA = 6, MAX = 30, ATTESA_VIA = 6000;
+const ONLINE_MS = 12000, HOST_MS = 90000, IDLE_MS = 24 * 3600e3, MIN = 4, PIENA = 6, GRANDE = 10, MAX = 30, ATTESA_VIA = 6000;
 const EXTRA = ['strega', 'cacciatore', 'innamorati', 'matto'], TEMPI = [0, 2, 3, 5, 8]; // 0 = automatico
 const err = m => { throw Object.assign(new Error(m), { user: true }); };
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const pesca = a => a[randomInt(a.length)];
 const mescola = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const quantiLupi = n => n < 8 ? 1 : n < 12 ? 2 : n < 16 ? 3 : 4;
+const quantiLupi = n => n < GRANDE ? 1 : n < 12 ? 2 : n < 16 ? 3 : 4;
+// Fino a 9 giocatori: un lupo, una guardia e contadini. Veggente e ruoli extra entrano da 10 in su.
+function composizione(room, n, sindaco) {
+  const c = { lupo: quantiLupi(n), guardia: 1 };
+  if (n >= GRANDE) { c.veggente = 1; room.extra.filter(e => e !== 'innamorati').forEach(e => { c[e] = 1; }); }
+  if (sindaco) c.sindaco = 1;
+  c.contadino = n - Object.values(c).reduce((a, b) => a + b, 0);
+  return c;
+}
 
 const bump = room => { room.v++; const w = [...room.waiters]; room.waiters.clear(); w.forEach(f => f()); };
 const online = (p, now = Date.now()) => p.open > 0 || now - p.seen < ONLINE_MS;
@@ -21,6 +29,7 @@ const lupi = room => vivi(room).filter(p => p.ruolo === 'lupo');
 // Un telefono duplicato sulla TV mostra tutto a tutti: chi lo usa gioca come sindaco, un ruolo senza segreti, oppure non gioca.
 const giocatori = room => room.players.filter(p => online(p) && !(p.schermo && !p.gioca));
 const segreti = room => vivi(room).filter(p => !p.schermo);
+const solo = room => room.comp?.lupo === 1;
 const conRuolo = (room, r) => room.players.find(p => p.ruolo === r);
 
 // ---- Stanze
@@ -80,11 +89,7 @@ function fase(room, nome, basi, secondi, min = 0) {
   room.deadline = Date.now() + room.durata; room.minAt = Date.now() + Math.max(min * 1000, detto);
   bump(room);
 }
-function problema(room) { // perché non si può ancora partire
-  const n = giocatori(room).length, extra = n < PIENA ? 0 : room.extra.filter(e => e !== 'innamorati').length;
-  if (n < MIN) return `Servono almeno ${MIN} giocatori.`;
-  return (n < PIENA ? 1 : quantiLupi(n)) + 2 + extra > n - 1 ? 'Troppi ruoli extra per così pochi giocatori: spegnine uno.' : null;
-}
+function problema(room) { return giocatori(room).length < MIN ? `Servono almeno ${MIN} giocatori.` : null; } // perché non si può ancora partire
 // Quando tutti hanno dato il pronto parte un breve conto alla rovescia; se entra qualcuno o uno ci ripensa, si ferma.
 function partenza(room, now = Date.now()) {
   if (room.phase !== 'lobby') return;
@@ -94,12 +99,12 @@ function partenza(room, now = Date.now()) {
 function inizia(room) {
   const no = problema(room); if (no) err(no);
   const dentro = giocatori(room), n = dentro.length, sindaco = dentro.find(p => p.schermo);
-  const rapida = n < PIENA, nl = rapida ? 1 : quantiLupi(n), extra = rapida ? [] : room.extra.filter(e => e !== 'innamorati');
-  const mazzo = mescola([...Array(nl).fill('lupo'), 'veggente', 'guardia', ...extra, ...Array(n).fill('contadino')].slice(0, sindaco ? n - 1 : n));
-  Object.assign(room, vuota(), { rapida, inGioco: n, partite: room.partite + 1 });
+  const rapida = n < PIENA, comp = composizione(room, n, !!sindaco);
+  const mazzo = mescola(Object.entries(comp).filter(([r]) => r !== 'sindaco').flatMap(([r, q]) => Array(q).fill(r)));
+  Object.assign(room, vuota(), { rapida, comp, inGioco: n, partite: room.partite + 1 });
   room.players.forEach(p => Object.assign(p, { vivo: false, ruolo: null, svelato: false, uscita: null, amore: null, saputo: [], ultimaGuardia: null, cura: true, veleno: true, ferito: false, scommessa: null, fiuto: 0, pronto: false, vince: false }));
   dentro.forEach(p => { p.vivo = true; p.ruolo = p === sindaco ? 'sindaco' : mazzo.pop(); if (p === sindaco) p.svelato = true; });
-  if (!rapida && room.extra.includes('innamorati')) { const [a, b] = mescola(dentro.filter(p => p !== sindaco)); a.amore = b.id; b.amore = a.id; }
+  if (n >= GRANDE && room.extra.includes('innamorati')) { const [a, b] = mescola(dentro.filter(p => p !== sindaco)); a.amore = b.id; b.amore = a.id; }
   fase(room, 'ruoli', [], 60);
   room.voce = [room.partite === 1 ? 'ruoli1' : 'ruoli2']; room.minAt = Date.now() + parla(room.voce);
 }
@@ -166,7 +171,7 @@ function alba(room) {
     const usciti = []; if (preda && !salvo) usciti.push(...esce(room, preda, 'lupi')); if (veleno) usciti.push(...esce(room, veleno, 'veleno'));
     room.alba.usciti = usciti; room.alba.amore = usciti.some(id => byId(room, id).uscita === 'amore');
     const diretti = usciti.filter(id => byId(room, id).uscita !== 'amore').length;
-    basi.push(diretti > 1 ? 'vittime' : diretti ? 'vittima' : d.quieta ? 'tranquilla' : 'salvi');
+    basi.push(diretti > 1 ? 'vittime' : diretti ? 'vittima' : d.quieta ? solo(room) ? 'calma' : 'tranquilla' : 'salvi');
     if (room.alba.amore) basi.push('amore');
   }
   if (room.indizio) basi.push('spiriti');
@@ -197,9 +202,10 @@ function vincitore(room) {
   return l >= v.length - l ? 'lupi' : null;
 }
 function giorno(room) {
+  room.players.forEach(p => { p.pronto = false; });
   room.scelte = {}; room.avviso30 = false;
   const s = room.minuti ? room.minuti * 60 : Math.min(360, Math.max(120, vivi(room).length * 30));
-  fase(room, 'giorno', ['giorno'], s);
+  fase(room, 'giorno', ['giorno'], s, 8);
 }
 function voto(room, tra = null) { room.scelte = {}; room.voti = null; room.ballottaggio = tra; fase(room, 'voto', [tra ? 'pari' : 'voto'], 40, 4); }
 const votanti = room => vivi(room).filter(p => !p.ferito);
@@ -219,7 +225,7 @@ function verdetto(room) {
   const usciti = p ? esce(room, p, 'voto') : [];
   room.esito = { id: p ? p.id : null, amore: usciti.slice(1) }; d.voto = p ? p.name : null; room.ballottaggio = null;
   if (p && (room.rapida || p.ruolo === 'matto')) p.svelato = true;
-  const basi = [!p ? 'nessuno' : !p.svelato || p.ruolo === 'matto' ? 'deciso' : p.ruolo === 'lupo' ? 'lupo' : 'innocente'];
+  const basi = [!p ? solo(room) ? 'indeciso' : 'nessuno' : !p.svelato || p.ruolo === 'matto' ? 'deciso' : p.ruolo === 'lupo' ? 'lupo' : 'innocente'];
   if (usciti.length > 1) basi.push('amore');
   fase(room, 'verdetto', basi, 10);
 }
@@ -236,7 +242,7 @@ function fine(room, chi) {
     p.vince = chi === 'amore' ? p.vivo : chi === 'matto' ? p.ruolo === 'matto' : chi === 'lupi' ? p.ruolo === 'lupo' : chi === 'villaggio' ? !['lupo', 'matto'].includes(p.ruolo) : false;
     if (p.vince) p.wins++;
   });
-  fase(room, 'fine', ['fine' + chi], 1); room.deadline = 0;
+  fase(room, 'fine', ['fine' + (chi === 'lupi' && solo(room) ? 'lupo' : chi)], 1); room.deadline = 0;
 }
 
 // ---- Indizi dei fantasmi: sempre veri, mai decisivi
@@ -252,7 +258,8 @@ function indiziPossibili(room) {
   const lung = w.name.length, corti = altri.filter(p => p.name.length <= lung).length, lunghi = altri.filter(p => p.name.length >= lung).length;
   if (corti >= 2 && corti < altri.length) out.push(`Un lupo ha un nome di ${lung} lettere o meno.`);
   else if (lunghi >= 2 && lunghi < altri.length) out.push(`Un lupo ha un nome di almeno ${lung} lettere.`);
-  return out.length ? mescola(out).slice(0, 3).map((testo, i) => ({ id: 'i' + i, testo })) : null;
+  const uno = t => l.length > 1 ? t : t.replace('di un lupo', 'del lupo').replace("C'è almeno un lupo tra", 'Il lupo è tra').replace(/^Un lupo/, 'Il lupo');
+  return out.length ? mescola(out).slice(0, 3).map((testo, i) => ({ id: 'i' + i, testo: uno(testo) })) : null;
 }
 
 // Usciti tutti: se c'è una TV accesa resta pronta con lo stesso codice, altrimenti la stanza si chiude.
@@ -323,6 +330,7 @@ function act(code, tok, a) {
     }
     case 'collega': if (inLobby()) collega(room, a.codice); return;
     case 'pronto': if (room.phase === 'lobby') { me.pronto = a.v !== false; bump(room); partenza(room); return; }
+      if (room.phase === 'giorno' && ora && me.vivo) { me.pronto = a.v !== false; bump(room); return; }
       if (room.phase === 'ruoli' && me.vivo && !me.pronto) { me.pronto = true; bump(room); } return;
     case 'scegli': {
       if (!ora) return; const id = String(a.id || '');
@@ -367,7 +375,7 @@ function scade(room) {
 // Hanno scelto tutti? I lupi devono anche essere d'accordo, altrimenti si aspetta la fine del tempo.
 function tuttiPronti(room) {
   const v = (room.phase === 'voto' ? vivi(room) : segreti(room)).filter(p => p.on);
-  if (room.phase === 'ruoli') return v.every(p => p.pronto);
+  if (room.phase === 'ruoli' || room.phase === 'giorno') return v.length > 0 && v.every(p => p.pronto);
   if (room.phase === 'voto') return v.filter(p => !p.ferito).every(p => room.scelte[p.id]);
   if (room.phase === 'notte') return v.every(p => room.scelte[p.id]) && new Set(lupi(room).filter(p => p.on).map(p => room.scelte[p.id])).size <= 1;
   if (room.phase === 'strega') return v.every(p => room.scelte[p.id]);
@@ -391,12 +399,14 @@ function view(room, me) {
       ruolo: ph !== 'lobby' && (tutto || spirito || p.svelato || p.id === me.id || (branco && p.ruolo === 'lupo')) ? p.ruolo : null,
       uscita: p.uscita || null, svelato: !!p.svelato, votato: ph === 'voto' ? !!room.scelte[p.id] : ph === 'lobby' ? !!p.pronto : undefined
     })),
-    fatti: ['notte', 'strega', 'voto', 'ruoli'].includes(ph) ? [attesi.filter(p => ph === 'ruoli' ? p.pronto : room.scelte[p.id]).length, attesi.length] : null,
+    fatti: ['notte', 'strega', 'voto', 'ruoli', 'giorno'].includes(ph) ? [attesi.filter(p => ph === 'ruoli' || ph === 'giorno' ? p.pronto : room.scelte[p.id]).length, attesi.length] : null,
+    comp: ph === 'lobby' ? null : room.comp, stanotte: ph === 'giorno' && room.alba ? room.alba.usciti : null,
     alba: ['alba', 'sparo'].includes(ph) ? room.alba : null, sospetto: ph === 'alba' || ph === 'giorno' ? room.sospetto : null, indizio: ['alba', 'giorno', 'voto'].includes(ph) ? room.indizio : null,
+    pronti: ph === 'giorno' ? !!me.pronto : undefined,
     ballottaggio: ph === 'voto' ? room.ballottaggio : null, voti: ph === 'spoglio' ? room.voti : null, passoVoto: room.passoVoto, primoVoto: room.primoVoto, esito: ph === 'verdetto' ? room.esito : null,
     cacciatore: ph === 'cacciatore' ? room.cacciatore : null
   };
-  if (ph === 'lobby') { const n = giocatori(room).length; out.previsti = { n, min: MIN, rapida: n < PIENA, lupi: n < PIENA ? 1 : quantiLupi(n), no: problema(room), pronti: giocatori(room).filter(p => p.pronto).length, mancano: giocatori(room).filter(p => !p.pronto).map(p => p.name) }; }
+  if (ph === 'lobby') { const n = giocatori(room).length; out.previsti = { n, min: MIN, rapida: n < PIENA, comp: composizione(room, Math.max(n, MIN), giocatori(room).some(p => p.schermo)), grande: n >= GRANDE, no: problema(room), pronti: giocatori(room).filter(p => p.pronto).length, mancano: giocatori(room).filter(p => !p.pronto).map(p => p.name) }; }
   if (gioca && me.schermo) { out.io = { ruolo: me.ruolo, vivo: me.vivo, ferito: me.ferito, scelta: room.scelte[me.id] || null }; out.toccabili = bersagli(room, me).map(p => p.id); }
   if (gioca && !schermo) {
     const amato = byId(room, me.amore);

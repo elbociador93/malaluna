@@ -58,7 +58,7 @@ const link=()=>location.origin+'/?s='+S.code;
 const qr=t=>{try{const q=qrcode(0,'M');q.addData(t);q.make();return `<div class="qr" role="img" aria-label="Codice QR per entrare">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div>`}catch(e){return ''}};
 const LUPI=n=>n===1?'1 lupo':n+' lupi';
 const TITOLO={ruoli:'Chi siete?',strega:'Ancora notte',giorno:'In piazza',voto:'Si vota',spoglio:'I voti',cacciatore:'Il cacciatore',sparo:'Il cacciatore'};
-const VINCE={villaggio:'Vince il villaggio',lupi:'Vincono i lupi',matto:'Vince il matto',amore:'Vincono gli innamorati',vuoto:'Non vince nessuno'};
+const VINCE={villaggio:'Vince il villaggio',get lupi(){return S&&S.comp&&S.comp.lupo===1?'Vince il lupo':'Vincono i lupi'},matto:'Vince il matto',amore:'Vincono gli innamorati',vuoto:'Non vince nessuno'};
 const scena=()=>!S?'notte':S.phase==='fine'?({lupi:'rossa',vuoto:'notte'}[S.fine.chi]||'alba'):({lobby:'sera',ruoli:'notte',notte:'notte',strega:'notte',alba:'alba',sparo:'sera',giorno:'giorno',voto:'sera',spoglio:'sera',verdetto:'sera',cacciatore:'sera'})[S.phase];
 const conta=()=>{const c={};(S.voti||[]).slice(0,svelati).forEach(v=>c[v.a]=(c[v.a]||0)+1);return c};
 // Che cosa è successo: stesso testo su TV e telefoni
@@ -73,7 +73,8 @@ const ruoliUsciti=()=>uscitiOra().map(P).filter(p=>p&&p.svelato&&p.ruolo).map(p=
 // ---- Imposte: il segreto si vede solo finché si tiene premuto
 function imposte(pic){const io=S.io,r=R[io.ruolo],n=[];
   if(S.rapida){if(io.ruolo==='lupo')n.push('Partita rapida: ferisci una persona e fatti credere innocente. C\'è un solo voto.');if(io.ruolo==='guardia')n.push('Proteggi una persona dal graffio del lupo.');if(io.ruolo==='veggente')n.push('Scegli bene: hai una sola visione.')}
-  if(io.branco&&io.branco.length)n.push('Con te: '+io.branco.map(esc).join(', '));if(io.branco&&!io.branco.length&&!S.rapida)n.push('Sei l\'unico lupo rimasto.');
+  if(S.phase==='notte'&&!S.rapida&&io.vivo)n.push({lupo:'Stanotte: tocca chi vuoi colpire.',guardia:'Stanotte: tocca chi vuoi proteggere.',veggente:'Stanotte: tocca chi vuoi scoprire.'}[io.ruolo]||'Stanotte: tocca chi ti sembra strano. Serve al paese per avere un sospetto.');
+  if(io.branco&&io.branco.length)n.push('Con te: '+io.branco.map(esc).join(', '));if(io.branco&&!io.branco.length&&!S.rapida)n.push('Sei l\'unico lupo.');
   if(io.saputo&&io.saputo.length)n.push(io.saputo.slice(-4).map(s=>`${esc(s.name)}: ${s.lupo?'è un lupo':'non è un lupo'}`).join('<br>'));
   if(io.cura!==undefined)n.push(`Pozione che salva: ${io.cura?'c\'è':'usata'}<br>Veleno: ${io.veleno?'c\'è':'usato'}`);
   if(io.amore)n.push(`${ico('amore')} Ami ${esc(io.amore)}: se esce, esci anche tu.`);
@@ -87,6 +88,8 @@ addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')chiudi()});
 
 // ---- Griglia delle finestre, uguale per tutti: da lontano non si capisce chi ha un potere
 function griglia(ids,note={}){return `<div class="griglia">${inGioco().filter(p=>p.vivo).map(p=>`<button class="fin ${S.io.scelta===p.id?'on':''}" data-a="scegli" data-v="${p.id}" ${ids.includes(p.id)?'':'disabled'} aria-pressed="${S.io.scelta===p.id}">${esc(p.name)}${note[p.id]?`<small>${note[p.id]}</small>`:''}</button>`).join('')}</div>`}
+// Una sola riga che dice a che punto sei e chi si aspetta
+const stato=vuoto=>{const io=S.io,m=S.fatti[1]-S.fatti[0];return io.scelta?`<p class="fatto">Fatto${P(io.scelta)?': '+nome(io.scelta):''}. ${m>0?`Aspettiamo ${m===1?'una persona':m+' persone'}.`:'Ci siete tutti.'}</p><p class="sub">Puoi ancora cambiare idea.</p>`:`<p class="sub">${vuoto} ${S.fatti[0]} su ${S.fatti[1]} hanno già scelto.</p>`};
 const attesa=()=>S.fatti?`<p class="sub">${S.fatti[0]} su ${S.fatti[1]} ${S.phase==='ruoli'?'hanno guardato':'hanno scelto'}</p>`:'';
 
 // ---- Ingresso
@@ -101,18 +104,20 @@ const audio=()=>S.narra&&A.acceso&&!A.pronto()?`<button class="avv" id="accendi"
 
 const opz=(a,v,on,t,d)=>`<button class="opz ${on?'on':''}" data-a="${a}" data-v="${v}" role="switch" aria-checked="${on}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
 const seg=(a,l,cur)=>`<div class="seg">${l.map(([v,t])=>`<button data-a="${a}" data-v="${v}" class="${String(cur)===String(v)?'on':''}" aria-pressed="${String(cur)===String(v)}">${t}</button>`).join('')}</div>`;
-const chiGioca=()=>{const pv=S.previsti;return pv.n<pv.min?`Servono almeno ${pv.min} giocatori.`:pv.rapida?`In ${pv.n} si gioca la partita rapida: un lupo, una notte, un voto.`:`In ${pv.n} giocatori: ${LUPI(pv.lupi)}, veggente e guardia.`};
+const PLUR={lupo:'lupi',guardia:'guardie',veggente:'veggenti',contadino:'contadini',strega:'streghe',cacciatore:'cacciatori',matto:'matti',sindaco:'sindaci'};
+const composto=c=>{const l=Object.entries(c).filter(([,q])=>q>0).map(([r,q])=>`${q} ${q>1?PLUR[r]:r}`);return l.slice(0,-1).join(', ')+' e '+l[l.length-1]};
+const chiGioca=()=>{const pv=S.previsti;return pv.n<pv.min?`Siete in ${pv.n}: servono almeno ${pv.min} giocatori.`:`Siete in ${pv.n}: ${composto(pv.comp)}.${pv.rapida?' Partita rapida: una notte e un voto.':''}`};
 const conSchermo=()=>S.sullaTv||S.screens;
-function regole(){return `<h3>Tempo per discutere</h3>${seg('minuti',S.tempi.map(t=>[t,t?t+' min':'Auto']),S.minuti)}${S.minuti?'':'<p class="sub">Automatico: 30 secondi a testa, da 2 a 6 minuti.</p>'}
-  <h3>Ruoli in più</h3>${S.previsti.rapida?'<p class="sub">Valgono da 6 giocatori in su.</p>':''}${[['strega','Strega','Una pozione che salva, una che elimina'],['cacciatore','Cacciatore','Quando esce, porta via qualcuno'],['innamorati','Innamorati','Due persone a caso: se esce una, esce l\'altra'],['matto','Matto','Vince se lo votate']].map(([v,t,d])=>opz('extra',v,S.extra.includes(v),t,d)).join('')}
-  <h3>Regole</h3>${opz('svela','',S.svela,'Svela il ruolo di chi esce','Spento è più difficile')}${opz('quieta','',S.quieta,'Prima notte tranquilla','Nessuno esce la prima notte. Aiuta il villaggio')}`}
+function regole(){return `<h3>Tempo per discutere</h3>${seg('minuti',S.tempi.map(t=>[t,t?t+' min':'Auto']),S.minuti)}
+  ${opz('svela','',S.svela,'Svela il ruolo di chi esce','Spento è più difficile')}${opz('quieta','',S.quieta,'Prima notte tranquilla','Nessuno esce la prima notte')}
+  ${S.previsti.grande?`<h3>Ruoli in più</h3>${[['strega','Strega','Una pozione che salva, una che elimina'],['cacciatore','Cacciatore','Quando esce, porta via qualcuno'],['innamorati','Innamorati','Due persone a caso: se esce una, esce l\'altra'],['matto','Matto','Vince se lo votate']].map(([v,t,d])=>opz('extra',v,S.extra.includes(v),t,d)).join('')}`:'<p class="sub">Da 10 giocatori entra il veggente e si possono aggiungere altri ruoli.</p>'}`}
 function televisione(){if(S.mode!=='insieme')return '';const da=eHost()?'questo telefono':'il telefono di '+nome(S.host);
   return `<div class="pan"><h3>La TV</h3>${S.sullaTv?`<p class="fatto">Sulla TV c'è il telefono di ${esc(S.sullaTv)}. La voce esce da lì.</p>`:S.screens?S.voceTv?'<p class="fatto">TV collegata. La voce esce da lì.</p>':`<p class="fatto">TV collegata.</p><p>Per sentire la voce dalla TV, premete OK sul telecomando. Intanto parla ${da}.</p>`:`<p>Potete giocare anche senza: parla ${da}.</p>
   ${eHost()?`<p><b>TV con internet:</b> aprite <b>${esc(location.host)}/tv</b> e scrivete qui il codice che appare.</p><form id="ftv" class="riga"><input id="codtv" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Codice sulla TV" placeholder="Codice"><button>Collega</button></form>`:''}<p><b>TV senza internet:</b> uno di voi duplica il suo telefono.</p><button class="alt" data-a="apritv">Duplico io il mio telefono sulla TV</button>`}</div>`}
 function prontezza(){const v=S.previsti,io=P(S.me),conta=`Pronti ${v.pronti} su ${v.n}.`,chi=v.mancano.length&&v.mancano.length<6?` Mancano: ${v.mancano.map(esc).join(', ')}.`:'';
-  return `<div class="pan"><p>${chiGioca()}${v.no&&v.n>=v.min?` <b>${v.no}</b>`:''}</p>${io.regista?'':`<button class="${io.votato?'alt':'go'}" data-a="pronti" data-v="${io.votato?0:1}">${io.votato?'Aspettate, non sono pronto':'Sono pronto'}</button>`}
+  return `<div class="pan"><p>${chiGioca()}</p>${io.regista?'':`<button class="${io.votato?'alt':'go'}" data-a="pronti" data-v="${io.votato?0:1}">${io.votato?'Aspettate, non sono pronto':'Sono pronto'}</button>`}
   ${S.left!=null?`<p class="fatto">Tutti pronti. Si comincia tra <span id="n">${mmss(resta())}</span></p>`:`<p class="sub">${conta}${chi}</p>`}
-  ${eHost()&&!v.no&&S.left==null&&(io.votato||io.regista)?`<button class="txt" data-a="forza">${ask==='forza'?'Tocca ancora per partire':'Parti senza aspettare'}</button>`:''}</div>`}
+  ${eHost()&&!v.no&&S.left==null&&(io.votato||io.regista)?`<button class="txt" data-a="forza">${ask==='forza'?'Tocca ancora per partire':'Parti senza aspettare'}</button>`:''}<button class="txt" data-a="rules">Prima volta? Leggi come si gioca</button></div>`}
 function lobby(){const h=eHost(),ins=S.mode==='insieme',inv=`<div class="pan">${qr(link())}<p class="cod">${S.code}</p><button class="go" data-a="share">Invita gli amici</button></div>`;
   return `<section class="col">${audio()}${S.screens?'':inv}${prontezza()}
   <div class="pan"><h2>In paese: ${S.players.length}</h2>${gente()}</div>
@@ -123,42 +128,47 @@ function gente(){const h=eHost(),f=S.phase!=='lobby';return `<ul class="gente">$
   return `<li class="${p.on&&(p.vivo||!f)?'':'off'}"><span class="lume"></span><span class="nm">${esc(p.name)}${p.id===S.me?' (tu)':''}${n.length?`<small>${n.join(' · ')}</small>`:''}</span>${h&&p.id!==S.me&&!p.via?`<button class="rm" data-a="kick" data-v="${p.id}" aria-label="Togli ${esc(p.name)}">${ask==='kick'+p.id?'Togli?':'×'}</button>`:''}</li>`}).join('')}</ul>`}
 
 // ---- Partita sul telefono
-const DOMANDA={lupo:'Chi colpite stanotte?',veggente:'Di chi vuoi sapere la verità?',guardia:'Davanti a quale porta fai la guardia?'};
+const DOMANDA={lupo:'Chi vuoi colpire?',veggente:'Chi vuoi scoprire?',guardia:'Chi vuoi proteggere?'};
+// Dove siamo nel giro: notte, alba, piazza, voto
+const PASSI=[['Notte',['notte','strega']],['Alba',['alba']],['Piazza',['giorno']],['Voto',['voto','spoglio','verdetto']]];
+const passi=()=>{const k=PASSI.findIndex(([,f])=>f.includes(S.phase));return k<0?'':`<ol class="passi" aria-label="Momento della partita">${PASSI.map(([n],i)=>`<li class="${i===k?'ora-qui':''}" ${i===k?'aria-current="step"':''}>${n}</li>`).join('')}</ol>`};
 function gioco(){const io=S.io,p=S.phase,h=eHost(),b=[];let t=TITOLO[p]||'',top='';
   if(p==='notte')t=S.rapida?'L\'unica notte':'Notte '+S.giro;if(p==='alba')t='L\'alba';if(p==='verdetto')t='Il verdetto';if(p==='voto'&&S.ballottaggio)t='Ballottaggio';
-  top=`<div class="barra"><h2>${t}</h2>${ora()}</div>`;
+  top=`<div class="barra"><h2>${t}</h2>${ora()}</div>${passi()}`;
   if(lost>=2)b.push('<p class="avv">Collegamento perso. Sto riprovando...</p>');b.push(audio());if(S.pausa)b.push('<p class="avv">Partita in pausa.</p>');
   if(!io)b.push(`<div class="pan"><h3>La partita è già iniziata</h3><p>Entri in paese dalla prossima.</p>${S.mode==="insieme"&&!conSchermo()?`<button class="alt" data-a="apritv">Intanto, metti il mio telefono sulla TV</button>`:""}</div>`);
-  else if(p==='ruoli')b.push(imposte(),'<p>Copri lo schermo con la mano, poi tieni premuto per aprire le imposte.</p>',io.pronto?'<p class="fatto">Fatto. Aspettiamo gli altri.</p>':'<button class="go" data-a="pronto">Ho visto chi sono</button>',attesa());
+  else if(p==='ruoli')b.push(`<p>In gioco: ${composto(S.comp)}.</p>`,imposte(),'<p>Tieni premuto per vedere chi sei. Non farlo vedere a nessuno.</p>',io.pronto?'<p class="fatto">Fatto. Aspettiamo gli altri.</p>':'<button class="go" data-a="pronto">Ho visto chi sono</button>',attesa());
   else if(p==='notte'||p==='strega'){
     if(!io.vivo)b.push(fantasma());
     else{const st=p==='strega',s=io.ruolo==='strega',note={};(io.intese||[]).forEach(x=>note[x.a]=(note[x.a]?note[x.a]+', ':'')+esc(x.name));
-      let q=st?s?io.preda?`Stanotte tocca a ${nome(io.preda)}. Chi vuoi eliminare, o salvare?`:'Stanotte nessuna vittima. Vuoi eliminare qualcuno?':'Di chi ti fidi di più?':DOMANDA[io.ruolo]||'Di chi sospetti?';
+      let q=st?s?io.preda?`Stanotte tocca a ${nome(io.preda)}. Chi vuoi eliminare, o salvare?`:'Stanotte nessuna vittima. Vuoi eliminare qualcuno?':'Di chi ti fidi di più?':DOMANDA[io.ruolo]||'Chi ti sembra strano?';
       if(S.rapida&&io.ruolo==='lupo')q='Chi vuoi ferire?';
-      b.push(`<p>${q}</p>`,griglia(st&&s&&!io.veleno?[]:S.toccabili,note));
+      b.push(`<p class="domanda">${q}</p>`,griglia(st&&s&&!io.veleno?[]:S.toccabili,note));
       if(st)b.push(`<div class="lista">${s&&io.cura&&io.preda?`<button class="alt ${io.scelta==='cura'?'on':''}" data-a="scegli" data-v="cura">Salva ${nome(io.preda)}</button>`:''}<button class="alt ${io.scelta==='niente'?'on':''}" data-a="scegli" data-v="niente">${s?'Non faccio niente':'Di nessuno'}</button></div>`);
-      b.push(`<p class="${io.scelta?'fatto':'sub'}">${io.scelta?'Scelto. Puoi cambiare finché è notte.':'Tocca un nome.'}</p>`,attesa())}}
+      b.push(stato('Tocca un nome.'))}}
   else if(p==='alba'||p==='verdetto'||p==='sparo'){const r=ruoliUsciti();
     b.push(`<h1 class="titolone">${fatto()}</h1>`,r?`<p>${r}.</p>`:'',`<p class="sub">${esc(S.testo.join(' '))}</p>`);
     if(S.indizio&&p==='alba')b.push(`<p class="avv">${ico('spirito')} ${esc(S.indizio)}</p>`);if(p==='alba'&&S.sospetto)b.push(`<p>Stanotte il paese ha sospettato soprattutto di <b>${nome(S.sospetto)}</b>.</p>`);
     if(uscitiOra().includes(S.me))b.push('<p><b>Sei fuori: ora sei un fantasma.</b> Vedi tutto, ma non dire niente a chi è ancora in gioco.</p>');
     if(h)b.push('<button class="alt" data-a="salta">Avanti</button>')}
-  else if(p==='giorno'){if(S.indizio)b.push(`<p class="avv">${ico('spirito')} ${esc(S.indizio)}</p>`);b.push(io.vivo?`<p>${S.mode==='insieme'?'Parlatene ad alta voce.':'Scrivetevi qui sotto.'} Chi sta mentendo?</p>`:'');if(h)b.push('<button class="go" data-a="voto">Passate al voto</button>')}
-  else if(p==='voto'){if(!io.vivo)b.push('<p>Il paese sta votando.</p>');else if(io.ferito)b.push('<p>Sei ferito: oggi non voti.</p>');else b.push(`<p>Chi deve lasciare il paese? Il voto è segreto fino allo spoglio.</p>`,griglia(S.toccabili),`<p class="${io.scelta?'fatto':'sub'}">${io.scelta?'Votato. Puoi cambiare finché c\'è tempo.':'Chi non vota si astiene.'}</p>`);b.push(attesa())}
+  else if(p==='giorno'){const pr=io.vivo&&S.pronti,m=S.fatti[1]-S.fatti[0];if(S.stanotte&&S.stanotte.length)b.push(`<p>Stanotte non ${S.stanotte.length>1?'ci sono':'c\'è'} più <b>${elenco(S.stanotte)}</b>.</p>`);if(S.indizio)b.push(`<p class="avv">${ico('spirito')} ${esc(S.indizio)}</p>`);
+    if(io.vivo)b.push(`<p>${S.mode==='insieme'?'Parlatene ad alta voce':'Scrivetevi qui sotto'}: chi è il lupo?</p><button class="${pr?'alt':'go'}" data-a="pronti" data-v="${pr?0:1}">${pr?'Aspettate, voglio parlare ancora':'Sono pronto a votare'}</button>`);
+    b.push(`<p class="${pr?'fatto':'sub'}">Pronti ${S.fatti[0]} su ${S.fatti[1]}. ${m>0?'Quando lo siete tutti, si vota.':'Si vota.'}</p>`);if(h)b.push(`<button class="txt" data-a="votasubito">${ask==='votasubito'?'Tocca ancora per votare':'Votiamo subito'}</button>`)}
+  else if(p==='voto'){if(!io.vivo)b.push('<p>Il paese sta votando.</p>');else if(io.ferito)b.push('<p>Sei ferito: oggi non voti.</p>');else b.push(`<p>Chi deve lasciare il paese?${S.ballottaggio?' Si sceglie solo tra i più votati.':''}</p>`,griglia(S.toccabili),stato('Tocca un nome.'));if(!io.vivo||io.ferito)b.push(attesa())}
   else if(p==='spoglio'){const c=conta();b.push(`<div class="pan">${S.voti.length?'':'<p>Nessuno ha votato.</p>'}<ul class="gente">${Object.keys(c).sort((a,x)=>c[x]-c[a]).map(id=>`<li><span class="nm">${nome(id)}<small>${S.voti.slice(0,svelati).filter(v=>v.a===id).map(v=>nome(v.da)).join(', ')}</small></span><span class="ora">${c[id]}</span></li>`).join('')||'<li>Si aprono i voti...</li>'}</ul></div>`)}
   else if(p==='cacciatore')b.push(S.cacciatore===S.me?`<p>Hai un ultimo colpo. Chi porti con te?</p>${griglia(S.toccabili)}`:`<p>${nome(S.cacciatore)} era il cacciatore e sta prendendo la mira.</p>`);
   if(io&&!io.vivo&&!['notte','strega'].includes(p))b.push(fantasma(true));
   if(io&&io.vivo&&p!=='ruoli')b.push(imposte(true));
   if(!['notte','strega','voto','ruoli'].includes(p)&&!(p==='giorno'&&S.mode==='distanza'&&!h))b.push(`<div class="pan"><div class="barra"><h3>In paese: ${inGioco().filter(x=>x.vivo).length}</h3><button class="txt" data-a="invite">${S.code}</button></div>${gente()}</div>`);
   b.push(`<div>${h?`<button class="txt" data-a="reset">${ask==='reset'?'Tocca ancora: la partita finisce':'Ferma e torna all\'inizio'}</button>`:''}<button class="txt" data-a="leave">${ask==='leave'?'Tocca ancora per uscire':'Esci dalla stanza'}</button></div>`);
-  return `<section class="col">${top}${b.join('')}</section>`}
+  return `<section class="col entra" id="s${S.passo}">${top}${b.join('')}</section>`}
 function fantasma(breve){const io=S.io;let x=`<h3>${ico('spirito')} Sei un fantasma</h3>`;
-  if(!S.rapida)x+=io.scommessa?`<p>Hai scommesso: ${VINCE[io.scommessa].toLowerCase()}.</p>`:`<p>Chi vincerà? Si scommette una volta sola.</p><div class="seg"><button data-a="scommetti" data-v="villaggio">Il villaggio</button><button data-a="scommetti" data-v="lupi">I lupi</button></div>`;
+  if(!S.rapida)x+=io.scommessa?`<p>Hai scommesso: ${VINCE[io.scommessa].toLowerCase()}.</p>`:`<p>Chi vincerà? Si scommette una volta sola.</p><div class="seg"><button data-a="scommetti" data-v="villaggio">Il villaggio</button><button data-a="scommetti" data-v="lupi">${S.comp.lupo===1?'Il lupo':'I lupi'}</button></div>`;
   if(io.indizi)x+=`<p>Scegliete l'indizio per i vivi. È uno solo in tutta la partita: vince il più votato.</p><div class="lista">${io.indizi.map(i=>`<button class="alt ${io.scelta===i.id?'on':''}" data-a="scegli" data-v="${i.id}">${esc(i.testo)}</button>`).join('')}<button class="alt ${io.scelta==='aspetta'?'on':''}" data-a="scegli" data-v="aspetta">Teniamolo per dopo</button></div>`;
   else if(!breve)x+=`<p class="sub">${io.indizioDato?'L\'indizio è già stato mandato.':'Il paese dorme.'}</p>`;
   if(!breve)x+=`<ul class="gente">${inGioco().filter(p=>p.vivo).map(p=>`<li><span class="lume"></span><span class="nm">${esc(p.name)}</span><span>${p.ruolo?R[p.ruolo].n:''}</span></li>`).join('')}</ul>`;
   return `<div class="pan">${x}</div>`}
-function racconto(){const f=S.fine,l=f.diario.map(d=>{const s=[];if(d.quieta)s.push('Prima notte tranquilla.');else if(d.preda)s.push(`${S.rapida?'Il lupo ferisce':'I lupi scelgono'} ${esc(d.preda)}.`);if(d.guardia)s.push(`La guardia protegge ${esc(d.guardia)}.`);if(d.veggente)s.push(`Il veggente guarda ${esc(d.veggente)}: ${d.visto?'è un lupo':'non è un lupo'}.`);if(d.cura)s.push(`La strega salva ${esc(d.cura)}.`);if(d.veleno)s.push(`La strega avvelena ${esc(d.veleno)}.`);if(d.usciti)s.push(d.usciti.length?`All'alba ${d.usciti.length>1?'mancano':'manca'} ${d.usciti.map(esc).join(', ')}.`:S.rapida?'':'All\'alba ci sono tutti.');if(d.indizio)s.push(`Gli spiriti dicono: "${esc(d.indizio)}"`);if(d.voto!==undefined)s.push(d.voto?`Il paese vota contro ${esc(d.voto)}.`:'Il voto non decide niente.');if(d.sparo)s.push(`Il cacciatore porta con sé ${esc(d.sparo)}.`);return `<li>${s.filter(Boolean).join(' ')}</li>`});return `<ol class="racconto">${l.join('')}</ol>`}
+function racconto(){const f=S.fine,l=f.diario.map(d=>{const s=[];if(d.quieta)s.push('Prima notte tranquilla.');else if(d.preda)s.push(`${S.rapida?'Il lupo ferisce':S.comp.lupo===1?'Il lupo sceglie':'I lupi scelgono'} ${esc(d.preda)}.`);if(d.guardia)s.push(`La guardia protegge ${esc(d.guardia)}.`);if(d.veggente)s.push(`Il veggente guarda ${esc(d.veggente)}: ${d.visto?'è un lupo':'non è un lupo'}.`);if(d.cura)s.push(`La strega salva ${esc(d.cura)}.`);if(d.veleno)s.push(`La strega avvelena ${esc(d.veleno)}.`);if(d.usciti)s.push(d.usciti.length?`All'alba ${d.usciti.length>1?'mancano':'manca'} ${d.usciti.map(esc).join(', ')}.`:S.rapida?'':'All\'alba ci sono tutti.');if(d.indizio)s.push(`Gli spiriti dicono: "${esc(d.indizio)}"`);if(d.voto!==undefined)s.push(d.voto?`Il paese vota contro ${esc(d.voto)}.`:'Il voto non decide niente.');if(d.sparo)s.push(`Il cacciatore porta con sé ${esc(d.sparo)}.`);return `<li>${s.filter(Boolean).join(' ')}</li>`});return `<ol class="racconto">${l.join('')}</ol>`}
 const premi=()=>{const f=S.fine,o=[];if(f.fiuto)o.push(`Miglior fiuto: <b>${esc(f.fiuto.name)}</b>.`);const ok=f.scommesse.filter(s=>s.ok).map(s=>esc(s.name));if(ok.length)o.push(`Fantasmi che ci hanno visto giusto: <b>${ok.join(', ')}</b>.`);if(f.amanti.length)o.push(`Gli innamorati erano <b>${f.amanti.map(esc).join(' e ')}</b>.`);return o.join(' ')};
 function fine(){const v=S.fine.vince.includes(S.me);return `<section class="col">${audio()}<div><h1 class="titolone">${VINCE[S.fine.chi]}</h1><p>${S.io?v?'Hai vinto.':'Hai perso.':''} ${premi()}</p></div>
   ${eHost()?'<button class="go" data-a="reset1">Un\'altra partita</button>':`<p class="sub">${nome(S.host)} può far partire un'altra partita.</p>`}
@@ -167,11 +177,11 @@ function fine(){const v=S.fine.vince.includes(S.me);return `<section class="col"
 
 // ---- TV
 function tv(){const p=S.phase,sind=S.telefono&&S.io&&S.io.vivo,capo=S.players.find(x=>x.ruolo==='sindaco'),sub=s=>`<p>${s}</p>`,voce=()=>sub(esc(S.testo.join(' ')));let m='';
-  if(p==='lobby'){const v=S.previsti;m=`<div class="tvl ${v.n>7?'':'gr'}">${qr(link())}<div>${S.left!=null?`<h2>Tutti pronti</h2><p>Si comincia tra</p><p class="cod" id="n">${mmss(resta())}</p>`:`<h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p><p>${v.n<v.min?(v.n?`Siete in ${v.n}. `:'')+`Servono almeno ${v.min} giocatori.`:v.no?v.no:`Pronti ${v.pronti} su ${v.n}`}</p>`}</div></div>`}
-  else if(p==='ruoli')m=`<h1>Benvenuti a Malaluna</h1>${sub(`${capo?`${esc(capo.name)} è il sindaco: sta con il villaggio. `:''}Guardate il telefono di nascosto. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
-  else if(p==='notte')m=`<h1>${S.rapida?'L\'unica notte':'Notte '+S.giro}</h1>${sub(`Occhi sul telefono. Hanno scelto ${S.fatti[0]} su ${S.fatti[1]}`)}`;
+  if(p==='lobby'){const v=S.previsti;m=`<div class="tvl ${v.n>7?'':'gr'}">${qr(link())}<div>${S.left!=null?`<h2>Tutti pronti</h2><p>Si comincia tra</p><p class="cod" id="n">${mmss(resta())}</p>`:`<h2>Inquadra ed entra in paese</h2><p>oppure ${esc(location.host)}, codice</p><p class="cod">${S.code}</p><p>${v.n<v.min?(v.n?`Siete in ${v.n}. `:'')+`Servono almeno ${v.min} giocatori.`:`Pronti ${v.pronti} su ${v.n}`}</p>`}</div></div>`}
+  else if(p==='ruoli')m=`<h1>Benvenuti a Malaluna</h1>${sub(`${capo?`${esc(capo.name)} è il sindaco: sta con il villaggio. `:''}Guardate il telefono di nascosto: ${S.fatti[0]} su ${S.fatti[1]}`)}${sub('In gioco: '+composto(S.comp))}`;
+  else if(p==='notte')m=`<h1>${S.rapida?'L\'unica notte':'Notte '+S.giro}</h1>${sub(`Occhi sul telefono, in silenzio. Hanno scelto ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='strega')m=`<h1>Ancora notte</h1>${sub(`Scegliete di nuovo. Fatto: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
-  else if(p==='giorno')m=`<h1>Chi sta mentendo?</h1>${S.indizio?`<p class="ind">Gli spiriti: ${esc(S.indizio)}</p>`:sub('Parlate, accusate, difendetevi.')}`;
+  else if(p==='giorno')m=`<h1>Chi sta mentendo?</h1>${S.indizio?`<p class="ind">Gli spiriti: ${esc(S.indizio)}</p>`:''}${sub(`${S.stanotte&&S.stanotte.length?`Stanotte non ${S.stanotte.length>1?'ci sono':'c\'è'} più ${elenco(S.stanotte)}. `:''}Pronti a votare: ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='voto')m=`<h1>${S.ballottaggio?'Ballottaggio':'Si vota'}</h1>${S.ballottaggio?sub('Solo tra '+elenco(S.ballottaggio)):sub(`${sind&&!S.io.ferito&&!S.io.scelta?'Sindaco, tocca una casa per votare. ':''}Hanno votato ${S.fatti[0]} su ${S.fatti[1]}`)}`;
   else if(p==='spoglio'){const v=S.voti[svelati-1];m=v?`<h1>${nome(v.da)} vota ${nome(v.a)}</h1>`:`<h1>${S.voti.length?'I voti sono chiusi':'Nessuno ha votato'}</h1>`}
   else if(p==='cacciatore')m=`<h1>${nome(S.cacciatore)} prende la mira</h1>${sub('Era il cacciatore. Ha un ultimo colpo.')}`;
@@ -179,7 +189,7 @@ function tv(){const p=S.phase,sind=S.telefono&&S.io&&S.io.vivo,capo=S.players.fi
   else{const r=ruoliUsciti();m=`<h1>${fatto()}</h1>${S.indizio&&p==='alba'?`<p class="ind">Gli spiriti: ${esc(S.indizio)}</p>`:r?sub(r+'.'):voce()}${p==='alba'&&S.sospetto?sub(`Il paese sospetta soprattutto di ${nome(S.sospetto)}.`):''}`}
   if(S.pausa)m='<h1>Pausa</h1>';if(lost>=2)m='<h1>Collegamento perso</h1><p>Sto riprovando...</p>';
   const t=['notte','strega','giorno','voto','cacciatore'].includes(p);
-  return `<section>${audio()}${S.telefono?'<p class="gira">Gira il telefono in orizzontale</p>':''}<div class="tvt ${p==='lobby'?'inv':''}" aria-live="polite">${m}</div>${t?`<div class="tvora" id="n">${mmss(resta())}</div>`:''}</section>`}
+  return `<section>${audio()||passi()}${S.telefono?'<p class="gira">Gira il telefono in orizzontale</p>':''}<div class="tvt ${p==='lobby'?'inv':''}" aria-live="polite">${m}</div>${t?`<div class="tvora" id="n">${mmss(resta())}</div>`:''}</section>`}
 
 // ---- Disegno a schermo: si toccano solo i pezzi cambiati, così un tocco non va mai perso
 function morph(a,b){const x=[...a.childNodes],y=[...b.childNodes];for(let i=0;i<Math.max(x.length,y.length);i++){const o=x[i],n=y[i];if(!n){o.remove();continue}if(!o){a.appendChild(n);continue}
@@ -226,7 +236,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
     case 'minuti':act('minuti',{v:+v});break;case 'mode':case 'extra':case 'scommetti':act(a,{v});break;
     case 'scegli':if(b.disabled)return;S.io.scelta=v;render();act('scegli',{id:v});break;
     case 'svela':case 'quieta':case 'start':case 'pronto':case 'voto':case 'salta':case 'pausa':act(a);break;
-    case 'pronti':act('pronto',{v:v==='1'});break;case 'forza':due('forza',()=>act('start'));break;
+    case 'pronti':act('pronto',{v:v==='1'});break;case 'forza':due('forza',()=>act('start'));break;case 'votasubito':due('votasubito',()=>act('voto'));break;
     case 'reset1':act('reset');break;case 'reset':due('reset',()=>act('reset'));break;
     case 'kick':due('kick'+v,()=>act('kick',{id:v}));break;
     case 'leave':due('leave',async()=>{await act('leave');quit()});break;
@@ -234,7 +244,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 $('rr').innerHTML=Object.values(R).map(r=>`<dt>${r.n}</dt><dd>${r.d}</dd>`).join('');drawSound();
 
 // ---- Neve
-(function(){const c=$('neve'),x=c.getContext('2d'),q=matchMedia('(prefers-reduced-motion:reduce)').matches;if(q)return;let f=[],w,h,last=0;const mis=()=>{w=c.width=innerWidth;h=c.height=innerHeight;const n=Math.min(130,Math.round(w*h/9000));f=Array.from({length:n},()=>({x:Math.random()*w,y:Math.random()*h,r:.8+Math.random()*2.2*(h/700),v:.25+Math.random()*.7,o:Math.random()*6}))};mis();addEventListener('resize',mis);
-  (function giro(t){requestAnimationFrame(giro);if(t-last<33||document.hidden)return;last=t;x.clearRect(0,0,w,h);x.fillStyle='#ffffffb8';for(const p of f){p.y+=p.v*p.r;p.x+=Math.sin(t/1400+p.o)*.45;if(p.y>h+5){p.y=-5;p.x=Math.random()*w}x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()}})(0)})();
+// Su TV e chiavette la neve usa meno fiocchi su una tela piccola, ingrandita dalla scheda grafica; se lo schermo fatica ancora, si ferma.
+(function(){const c=$('neve'),x=c.getContext('2d');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const passo=TVURL?50:33,lato=TVURL?640:1e9,tanti=TVURL?45:130;let f=[],w,h,last=0,prima=0,lenti=0,visti=0,ferma=false;
+  const mis=()=>{const k=Math.min(1,lato/innerWidth);w=c.width=Math.round(innerWidth*k);h=c.height=Math.round(innerHeight*k);const n=Math.min(tanti,Math.round(innerWidth*innerHeight/9000));f=Array.from({length:n},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.max(.7,(.8+Math.random()*2.2*(innerHeight/700))*k),v:.25+Math.random()*.7,o:Math.random()*6}))};mis();addEventListener('resize',mis);
+  (function giro(t){if(ferma)return;requestAnimationFrame(giro);
+    if(TVURL&&t>8000&&!document.hidden){if(prima&&t-prima<1000){visti++;if(t-prima>60)lenti++}if(visti>=200){if(lenti>50){ferma=true;x.clearRect(0,0,w,h);document.documentElement.classList.add('calma');return}visti=lenti=0}}prima=t;
+    const d=t-last;if(d<passo-4||document.hidden)return;last=t;const s=Math.min(3,d/33);x.clearRect(0,0,w,h);x.fillStyle='#ffffffb8';x.beginPath();for(const p of f){p.y+=p.v*p.r*s;p.x+=Math.sin(t/1400+p.o)*.45*s*(w/innerWidth);if(p.y>h+5){p.y=-5;p.x=Math.random()*w}x.moveTo(p.x+p.r,p.y);x.arc(p.x,p.y,p.r,0,7)}x.fill()})(0)})();
 render();if(TVURL)A.sblocca();if(sess){listen();wake()}else if(TVURL)accendi();
 })();

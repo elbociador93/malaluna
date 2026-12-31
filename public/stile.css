@@ -68,3 +68,14 @@ body.tv{--u:1vh}@supports(width:min(1px,1px)){body.tv{--u:min(1vh,1.05vw)}}.tvt.
 
 .riga{display:flex;gap:8px}.riga button{background:var(--luce);color:#2a1406;font-weight:700;border-radius:12px;padding:0 18px}.riga input{text-transform:uppercase;letter-spacing:.1em;font-weight:700}
 .tvl.gr .qr{width:calc(var(--u)*42)}.tvl.gr h2{font-size:calc(var(--u)*6.4)}.tvl.gr .cod{font-size:calc(var(--u)*11)}.tv #accendi{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--u)*1.2);padding:calc(var(--u)*1) calc(var(--u)*2.5);font-size:calc(var(--u)*2.9);width:auto;white-space:nowrap;outline-offset:1px}
+
+/* TV: paese e neve su livelli separati, così la neve non fa ridisegnare il paese */
+.tv #scena,.tv #neve{will-change:transform;contain:strict}.tv .occhi g{animation-timing-function:steps(1)}.calma .occhi g{animation:none;opacity:1}.calma .colpita>g:first-child{animation:none}
+.tv .presa>g:first-child{filter:none}.tv .presa text{fill:#7a2a00}.tv .spenta>g:first-child>path:not(.x){filter:none;opacity:.8}
+
+.domanda{font-size:16px;color:var(--ink2)}
+.passi{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:-8px}.passi li{font-size:14px;font-weight:700;text-align:center;color:var(--ink2);padding:6px 0;border-bottom:3px solid var(--rig)}.passi .ora-qui{color:var(--ink);border-color:var(--luce)}
+.tv .passi{position:fixed;top:calc(var(--u)*2);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*3);margin:0;z-index:2}.tv .passi li{font-size:calc(var(--u)*2.6);padding:0 0 calc(var(--u)*.4);border-width:calc(var(--u)*.4);border-color:transparent;color:var(--ink);opacity:.72}.tv .passi .ora-qui{opacity:1;border-color:var(--luce)}
+@media(max-aspect-ratio:1/1){.tv .passi{display:none}}
+.entra{animation:entra .28s ease-out}@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+body.s-sera:not(.tv){--c2:#7c342f}body.s-alba:not(.tv){--c2:#8f5f74}body:not(.tv) #neve{opacity:.45}

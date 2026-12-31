@@ -43,6 +43,10 @@ module.exports = {
   vuoto1: 'Il cacciatore abbassa il fucile. Nessuno sparo, oggi.',
   finevillaggio1: 'È finita. L\'ultimo lupo non c\'è più. Stanotte, a Malaluna, si dorme con la porta aperta. Vince il villaggio.',
   finelupi1: 'È finita. Le finestre sono buie, e la luna è piena. Malaluna adesso è dei lupi. Vincono i lupi.',
+  // Con un solo lupo si parla al singolare
+  calma1: 'È l\'alba. La prima notte è passata senza vittime. Il lupo stava solo guardando.',
+  indeciso1: 'Non siete riusciti a decidere. Nessuno lascia il paese. E il lupo, da qualche parte, sorride.',
+  finelupo1: 'È finita. Le finestre sono buie, e la luna è piena. Malaluna, adesso, è del lupo. Vince il lupo.',
   finematto1: 'Una risata riempie la piazza. Era proprio quello che voleva. Vince il matto.',
   fineamore1: 'Restano in due, mano nella mano, nella neve. Vincono gli innamorati.',
   finevuoto1: 'La neve cade su un paese vuoto. Non è rimasto nessuno. Non vince nessuno.'

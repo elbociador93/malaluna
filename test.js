@@ -53,7 +53,7 @@ if (process.argv[2] === 'equilibrio') {
 }
 const esiti = {}, viste = new Set();
 for (let k = 0; k < 600; k++) {
-  const n = 4 + k % 17, g = apri(n, (f, room) => { for (const e of ['strega', 'cacciatore', 'innamorati', 'matto']) if (n > 8 && Math.random() < .6) f('extra', { v: e }); if (Math.random() < .5) f('svela'); if (Math.random() < .3) f('quieta'); if (k % 3 === 0) f('mode', { v: 'distanza' }); });
+  const n = 4 + k % 17, g = apri(n, (f, room) => { for (const e of ['strega', 'cacciatore', 'innamorati', 'matto']) if (n > 9 && Math.random() < .6) f('extra', { v: e }); if (Math.random() < .5) f('svela'); if (Math.random() < .3) f('quieta'); if (k % 3 === 0) f('mode', { v: 'distanza' }); });
   if (k % 2) G.screen(g.c); else if (k % 3) g.fa(k % 5 % n, 'schermo', { v: true, gioca: n < 5 || k % 4 > 0 });
   const r = gioca(g); esiti[r.chi] = (esiti[r.chi] || 0) + 1; r.fasi.forEach(f => viste.add(f)); G.rooms.clear();
 }
@@ -78,8 +78,12 @@ for (const f of ['villaggio', 'lupi', 'matto']) assert(esiti[f], 'finale mai vis
 { const L = { id: 'a', ruolo: 'lupo', vivo: true, amore: 'b' }, C = { id: 'b', ruolo: 'contadino', vivo: true, amore: 'a' };
   assert.equal(G.vincitore({ players: [L, C] }), 'amore'); assert.equal(G.vincitore({ players: [{ ...L, amore: null }, { ...C, amore: null }] }), 'lupi'); assert.equal(G.vincitore({ players: [C] }), 'villaggio'); assert.equal(G.vincitore({ players: [] }), 'vuoto'); }
 { const g = apri(3); assert.throws(() => g.fa(0, 'start'), /almeno 4/); }
-{ const g = apri(6, f => ['strega', 'cacciatore', 'matto'].forEach(v => f('extra', { v }))); assert.throws(() => g.fa(0, 'start'), /Troppi ruoli/); }
-{ const g = apri(9); assert.throws(() => g.fa(1, 'start'), /solo chi ha creato/); g.fa(0, 'start');
+{ const conta = g => g.room.players.reduce((c, p) => { c[p.ruolo] = (c[p.ruolo] || 0) + 1; return c; }, {});
+  for (let n = 4; n <= 9; n++) { const g = apri(n, f => ['strega', 'cacciatore', 'matto', 'innamorati'].forEach(v => f('extra', { v }))); g.fa(0, 'start'); assert.deepEqual(conta(g), { lupo: 1, guardia: 1, contadino: n - 2 }, 'fino a 9: lupo, guardia e contadini'); assert(g.room.players.every(p => !p.amore)); }
+  const g = apri(10, f => ['strega', 'cacciatore', 'matto', 'innamorati'].forEach(v => f('extra', { v }))); g.fa(0, 'start'); assert.deepEqual(conta(g), { lupo: 2, guardia: 1, veggente: 1, strega: 1, cacciatore: 1, matto: 1, contadino: 3 }); assert.equal(g.room.players.filter(p => p.amore).length, 2); }
+{ const g = apri(7), r = g.room; g.fa(0, 'start'); while (r.phase !== 'giorno') { avanti(g); if (r.phase === 'fine') throw Error('finita presto'); } const i = r.players.map((p, k) => p.vivo ? k : -1).filter(k => k >= 0);
+  i.slice(1).forEach(k => g.fa(k, 'pronto')); for (let k = 0; k < 20; k++) avanti(g); assert.equal(r.phase, 'giorno', 'si aspetta chi vuole parlare'); g.fa(i[0], 'pronto'); avanti(g); assert.equal(r.phase, 'voto', 'tutti pronti: si vota'); }
+{ const g = apri(11); assert.throws(() => g.fa(1, 'start'), /solo chi ha creato/); g.fa(0, 'start');
   const r = g.room; g.t.forEach((_, i) => g.fa(i, 'pronto')); avanti(g, 500); assert.equal(r.phase, 'ruoli', 'la voce va lasciata finire'); while (r.phase === 'ruoli') avanti(g);
   assert.equal(r.phase, 'notte'); const di = x => r.players.findIndex(p => p.ruolo === x), v = di('contadino'), gu = di('guardia'), lup = r.players.map((p, i) => p.ruolo === 'lupo' ? i : -1).filter(i => i >= 0);
   assert.equal(lup.length, 2); g.fa(lup[0], 'scegli', { id: r.players[lup[1]].id }); assert(!r.scelte[r.players[lup[0]].id], 'un lupo non colpisce un lupo');
